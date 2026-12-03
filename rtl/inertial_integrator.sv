@@ -9,7 +9,7 @@ module inertial_integrator (
 
     logic signed [26:0] ptch_int;
     logic signed [16:0] ptch_delta;
-    // Keep 11 fractional bits in the accumulator.
+    // 11 fractional bits in the pitch accumulator
     assign ptch = ptch_int[26:11];
     localparam logic [15:0] PTCH_RT_OFFSET = 16'h0050;
     logic signed [15:0] ptch_rt_comp;
@@ -20,7 +20,7 @@ module inertial_integrator (
     logic signed [15:0] fusion_ptch_offset, ptch_acc;
     logic fusion_up_q;
     logic signed [25:0] ptch_acc_product;
-    // Scale acceleration by 327/8192 for the pitch comparison.
+    // 327/8192 acceleration scaling for pitch fusion
     assign ptch_acc_product = AZ_comp * $signed(327);
     assign ptch_acc = {{3{ptch_acc_product[25]}}, ptch_acc_product[25:13]};
 
@@ -31,14 +31,14 @@ module inertial_integrator (
             fusion_up_q <= 1'b0;
         end else begin
             fusion_up_q <= (ptch_acc > ptch);
-            // Integrate each sensor sample once.
+            // one integration step per valid sample
             if (vld) begin
                 ptch_int <= ptch_int + ptch_delta;
             end
         end
     end
 
-    // Nudge integrated pitch toward the accelerometer estimate.
+    // pitch correction toward the accelerometer estimate
     assign fusion_ptch_offset = fusion_up_q ? 16'sd1024 : -16'sd1024;
     assign ptch_delta = fusion_ptch_offset - ptch_rt_comp;
 

@@ -43,13 +43,13 @@ module SPI_main (
                 done <= 1'b0;
             end else if (set_done) begin
                 SS_n <= 1'b1;
-                // Hold completion until the caller starts another frame.
+                // done held until the next SPI frame
                 done <= 1'b1;
             end
 
             // Load the divider or count to generate SCLK.
             if (ld_SCLK)
-                // Keep SCLK high while chip select settles.
+                // SCLK high during chip-select setup
                 SCLK_div <= 4'b1011;
             else if (count_en)
                 SCLK_div <= SCLK_div + 1'b1;
@@ -130,7 +130,7 @@ module SPI_main (
                     sample_en = 1;
                 end
 
-                // Complete only after shifting in the final sample.
+                // frame completion after the final MISO shift
                 if (bit_counter == 5'd16) begin
                     set_done = 1;
                     next_state = DONE;

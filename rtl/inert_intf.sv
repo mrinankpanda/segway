@@ -104,7 +104,7 @@ module inert_intf(clk,rst_n,ptch,ptch_rt,vld,SS_n,SCLK,
 	 case (state)
 	   INIT1 : begin
 	     cmd = 16'h0D02;		// Enable INT1 for Gyro inert_data ready
-		  // Give the sensor time to settle after reset.
+		  // sensor settling time after reset
 		  if (&timer) begin
 		    wrt = 1;
 		    nxt_state = INIT2;
@@ -112,7 +112,7 @@ module inert_intf(clk,rst_n,ptch,ptch_rt,vld,SS_n,SCLK,
 	   end
 	   INIT2 : begin
 	     cmd = 16'h1053;		// Setup Accel for 208 Smpls/sec & +/- 2g, 50Hz filter
-		  // Allow 1024 clocks between initialization writes.
+		  // 1024 clocks between sensor setup writes
 		  if (&timer[9:0]) begin
 		    wrt = 1;
 		    nxt_state = INIT3;
@@ -146,7 +146,7 @@ module inert_intf(clk,rst_n,ptch,ptch_rt,vld,SS_n,SCLK,
 	   end
 	   PTCHL : begin
 	     cmd = 16'hA300;		// read PTCH high next
-		  // Capture the previous SPI response before issuing another read.
+		  // previous SPI response captured before the next read
 		  capture_ptchl = done;
 		  if (&timer[9:0]) begin
 		    wrt = 1;
@@ -175,7 +175,7 @@ module inert_intf(clk,rst_n,ptch,ptch_rt,vld,SS_n,SCLK,
 	   AZH : begin
 		  capture_AZh = done;
 		  if (&timer[9:0]) begin
-		    // Publish after both words have been assembled.
+		    // valid strobe after both sensor words are assembled
 		    vld = 1;
 		    nxt_state = WAIT;
 		  end else
@@ -210,7 +210,7 @@ module inert_intf(clk,rst_n,ptch,ptch_rt,vld,SS_n,SCLK,
   generate if (fast_sim)
     assign ptch_rt = ptch_rt_raw;		// no filter needed in simulation
   else
-    // Replace out-of-range gyro readings with zero.
+    // zero for out-of-range gyro samples
     assign ptch_rt = (ptch_rt_raw>$signed(16'h1F00)) ? 16'h0000 :
                      (ptch_rt_raw<$signed(-16'h1F00)) ? -16'h0000 :
 				     ptch_rt_raw;

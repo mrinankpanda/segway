@@ -41,11 +41,11 @@ module UART_tx (
                 SEND: begin
                     if (counter == 13'd5207) begin
                         counter   <= 0;
-                        // Shift in ones for the stop bit and idle.
+                        // ones shifted in for stop and idle
                         shift_reg <= {1'b1, shift_reg[8:1]};
                         bits_sent <= bits_sent + 1'b1;
 
-                        // Count the start, payload, and stop intervals.
+                        // ten intervals for start, payload, and stop
                         if (bits_sent == 4'd9)
                             tx_done <= 1;
                     end else begin

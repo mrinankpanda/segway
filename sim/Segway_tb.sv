@@ -80,7 +80,7 @@ module Segway_tb;
         right = 0;
         pwm_seen = 4'b0000;
         repeat (PWM_PERIOD) begin
-            // Sample after the positive-edge PWM registers settle.
+            // negative-edge sampling after PWM registers settle
             @(negedge clk);
             pwm = {PWM1_lft, PWM2_lft, PWM1_rght, PWM2_rght};
             if ($isunknown(pwm)) begin
@@ -352,7 +352,7 @@ module Segway_tb;
 
             $display("Checking overspeed warning");
             @(negedge clk);
-            // Bypass soft-start to test the exact threshold.
+            // soft-start bypass for the exact threshold test
             force iDUT.iBAL.ss_tmr = 8'd255;
             force iDUT.iBAL.PID_cntrl = 12'sd1374;
             @(negedge clk);

@@ -81,7 +81,7 @@ module Segway(clk,RST_n,INERT_SS_n,INERT_MOSI,INERT_SCLK,
  ////////////////////////////////////////////////////////////
   // Instantiate A2D Interface for reading battery voltage //
   //////////////////////////////////////////////////////////
-  // Pace ADC reads with inertial samples.
+  // ADC requests paced by inertial samples
   A2D_intf iA2D(.clk(clk),.rst_n(rst_n),.nxt(vld),.lft_ld(lft_ld),.rght_ld(rght_ld),
                 .batt(batt),.steer_pot(steer_pot),.SS_n(A2D_SS_n),.SCLK(A2D_SCLK),
 				.MOSI(A2D_MOSI),.MISO(A2D_MISO));

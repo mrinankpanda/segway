@@ -67,7 +67,7 @@ proc synthesize_segway {} {
     if {$cap_ff_per_unit <= 0} {
         error "Invalid capacitance units in $library_name."
     }
-    # Convert the 50 fF target to library units.
+    # 50 fF converted to library capacitance units
     set load [expr {50.0 / $cap_ff_per_unit}]
 
     set clock_port [get_ports clk]
@@ -91,7 +91,7 @@ proc synthesize_segway {} {
     if {[sizeof_collection [get_cells -hierarchical -quiet -filter {is_hierarchical == true}]]} {
         error "Expected a flat netlist after compile -ungroup_all."
     }
-    # Apply legal names before exporting SDF and Verilog.
+    # legal names shared by SDF and netlist
     change_names -rules verilog -hierarchy
 
     redirect -file [file join $out constraints.rpt] {report_constraint -all_violators}

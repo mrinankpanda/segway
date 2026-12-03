@@ -61,7 +61,7 @@ module Auth_blk (
                 // Keep power on until the rider leaves or reconnects
                 pwr_up = 1'b1;
 
-                // Reconnect wins if rider-off arrives concurrently.
+                // reconnect priority over simultaneous rider-off
                 if (rx_rdy && rx_data == 8'h47)
                     next_state = AUTHORIZED;
                 else if (rider_off)

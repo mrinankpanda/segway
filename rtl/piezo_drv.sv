@@ -25,7 +25,7 @@ module piezo_drv #(parameter fast_sim = 1) (
     } s_state;
     s_state state, next_state;
 
-    // Each pitch constant gives a square-wave half-period.
+    // square-wave half-periods at normal speed
     localparam g6clocks = 15944;
     localparam c7clocks = 11945;
     localparam e7clocks = 9480;
@@ -136,12 +136,12 @@ module piezo_drv #(parameter fast_sim = 1) (
     always_comb begin
         next_state = state;
 
-        // Overspeed can interrupt a melody mid-note.
+        // mid-note interruption for overspeed
         if (too_fast_q) begin
             next_state = s_too_fast;
         end else if ((state == s_none) || (state == s_too_fast) ||
                      (note_index == 7)) begin
-            // Low battery takes priority over steering confirmation.
+            // low battery ahead of steering confirmation
             if (batt_low_q) begin
                 next_state = s_batt_low;
             end else if (en_steer_q) begin
@@ -198,7 +198,7 @@ module piezo_drv #(parameter fast_sim = 1) (
                 end
                 if (note_limit != 0) begin
                     if (note_duration >= note_limit) begin
-                        // Loop three notes while overspeed persists.
+                        // three-note loop during overspeed
                         next_note_index = (state == s_too_fast && note_index == 2)
                             ? 0 : note_index + 1;
                         next_note_duration = 0;
@@ -220,7 +220,7 @@ module piezo_drv #(parameter fast_sim = 1) (
                 next_repeat_duration = repeat_duration + increment;
             end
 
-            // Index 7 is the silent repeat gap.
+            // silent repeat gap at index 7
             if (note_index == 7) begin
                 next_note_duration = 0;
                 if (repeat_duration >= 150000000 - increment) begin

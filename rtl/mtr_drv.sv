@@ -46,7 +46,7 @@ module mtr_drv(clk,rst_n,lft_spd,rght_spd,OVR_I_lft,OVR_I_rght,PWM1_lft,
       lft_spd_synch <= 12'h800;
       rght_spd_synch <= 12'h800;
     end else begin
-      // Map signed zero to midscale PWM duty.
+      // midscale PWM duty for signed zero
       lft_cmd_q <= lft_spd + 12'h800;
       rght_cmd_q <= rght_spd + 12'h800;
 
@@ -76,7 +76,7 @@ module mtr_drv(clk,rst_n,lft_spd,rght_spd,OVR_I_lft,OVR_I_rght,PWM1_lft,
 
   assign PWM_synch = ~|pwm_cnt;
 
-  // Share a counter to align both PWM periods.
+  // shared counter for aligned PWM periods
   PWM11_channel iPWM_lft(
     .clk(clk), .rst_n(rst_n), .duty(lft_spd_synch[11:1]),
     .cnt(pwm_cnt), .ovr_I_blank(ovr_I_blank_L),
@@ -134,7 +134,7 @@ module mtr_drv(clk,rst_n,lft_spd,rght_spd,OVR_I_lft,OVR_I_rght,PWM1_lft,
     if (PWM_synch)
 	  OVR_I_inc_blank_n <= 1'b1;		// re-enable inc
 	else if (OVR_I_rise)
-	  // Keep a transient trip active through this period.
+	  // transient trip held through the current PWM period
 	  OVR_I_inc_blank_n <= 1'b0;
 	  
   ///////////////////////////////////////////////
@@ -155,14 +155,14 @@ module mtr_drv(clk,rst_n,lft_spd,rght_spd,OVR_I_lft,OVR_I_rght,PWM1_lft,
     if (!rst_n)
 	   OVR_I_shtdwn <= 1'b0;
 	 else if (OVR_I_cnt==5'h1F)
-	   // A latched shutdown requires reset.
+	   // reset-only recovery from latched shutdown
 	   OVR_I_shtdwn <= 1'b1;
 	  
 
   ////////////////////////////////////////////////////
   // Running H-bridge in "fully driven" stiff mode //
   //////////////////////////////////////////////////
-  // Overcurrent on either bridge gates off both.
+  // both bridges off on either qualified overcurrent event
   assign PWM1_lft = (OVR_I_ff2 | ~OVR_I_inc_blank_n | OVR_I_shtdwn) ? 1'b0 : PWM_lft;
   assign PWM2_lft = (OVR_I_ff2 | ~OVR_I_inc_blank_n | OVR_I_shtdwn) ? 1'b0 : PWM_lft_n;
   assign PWM1_rght = (OVR_I_ff2 | ~OVR_I_inc_blank_n | OVR_I_shtdwn) ? 1'b0 : PWM_rght;

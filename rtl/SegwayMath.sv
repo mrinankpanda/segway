@@ -19,22 +19,22 @@ module SegwayMath (
     logic signed [12:0] PID_ss_extended;
     logic signed [12:0] lft_torque, rght_torque;
 
-    // Keep the unsigned ramp positive in signed math.
+    // zero extension for signed ramp multiplication
     assign ss_tmr_extended = $signed({1'b0, ss_tmr});
     assign mult_20 = PID_cntrl * ss_tmr_extended;
-    // Treat the soft-start ramp as an eight-bit fraction.
+    // eight-bit fraction for soft-start gain
     assign PID_ss = mult_20 >>> 8;
     assign steer_pot_clipped = (steer_pot > 12'hE00) ? 12'hE00 : (steer_pot < 12'h200) ? 12'h200 : steer_pot;
     assign steer_pot_sub = steer_pot_clipped - 12'h7FF;
     assign steer_pot_mult = (steer_pot_sub * 16'sd3) >>> 4;
-    // Widen before mixing steering to keep overflow visible.
+    // extra bit for steering mix before saturation
     assign PID_ss_extended = {PID_ss[11], PID_ss};
     assign steer_delta = en_steer ? steer_pot_mult : 12'sd0;
     assign lft_torque = PID_ss_extended + steer_delta;
     assign rght_torque = PID_ss_extended - steer_delta;
 
     localparam logic signed [12:0] MIN_DUTY = 13'sd168;
-    // Use extra gain near zero torque.
+    // extra gain around zero torque
     localparam logic signed [12:0] LOW_TORQUE_BAND = 13'sd42;
         localparam logic signed [12:0] POS_LIMIT = 13'sd2047 - MIN_DUTY;
     localparam logic signed [12:0] NEG_LIMIT = -13'sd2048 + MIN_DUTY;
@@ -43,7 +43,7 @@ module SegwayMath (
         if (!pwr_up)
             lft_spd = 12'sd0;
         else if (lft_torque[12]) begin
-            // Clamp before adding the signed minimum-drive offset.
+            // saturation before the minimum-drive offset
             if (lft_torque <= NEG_LIMIT)
                 lft_spd = 12'sh800;
             else if (lft_torque <= -LOW_TORQUE_BAND)
@@ -80,7 +80,7 @@ module SegwayMath (
         end
     end
 
-    // Check forward torque before duty compensation.
+    // forward torque threshold before duty compensation
     assign too_fast = pwr_up && ((lft_torque > 13'sd1368) || (rght_torque > 13'sd1368));
 
 endmodule

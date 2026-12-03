@@ -23,7 +23,7 @@ module balance_cntrl #(
   logic en_steer_q;
   logic balance_pwr_up;
 
-  // Wait for the first complete inertial sample.
+  // balance enable after the first complete inertial sample
   assign balance_pwr_up = pwr_up && inertial_ready;
 
   PID #(.fast_sim(fast_sim)) iPID (
@@ -44,7 +44,7 @@ module balance_cntrl #(
           inertial_ready <= 1'b0;
           en_steer_q <= 1'b0;
       end else begin
-          // Register PID and steering enable before wheel mixing.
+          // registered PID output and steering enable before mixing
           PID_cntrl_q <= PID_cntrl;
           en_steer_q <= en_steer;
           if (vld) begin

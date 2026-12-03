@@ -80,7 +80,7 @@ always_ff @(posedge clk or negedge rst_n)
       2: steer_pot <= rd_data[11:0];
       3: batt <= rd_data[11:0];
     endcase
-    // Keep the channel fixed across both SPI frames.
+    // same ADC channel across both SPI frames
     channel_idx <= channel_idx + 2'd1;
   end
 

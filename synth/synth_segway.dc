@@ -75,7 +75,7 @@ proc synthesize_segway {} {
     set library_name [lindex [split [get_object_name $drivers] /] 0]
 
     set clock_port [get_ports clk]
-    # Exclude the clock from data arrival constraints.
+    # clock port excluded from data arrival constraints
     set data_inputs [remove_from_collection [all_inputs] $clock_port]
     create_clock -name clk -period 3.0 $clock_port
     set_dont_touch_network [get_clocks clk]
@@ -97,7 +97,7 @@ proc synthesize_segway {} {
     if {[sizeof_collection [get_cells -hierarchical -quiet -filter {is_hierarchical == true}]]} {
         ungroup -all -flatten
     }
-    # Enable hold fixes for the flattened mapping pass.
+    # hold fixing during flattened mapping
     set_fix_hold [get_clocks clk]
     if {![compile -map_effort high]} {
         error "Flattened Segway compile failed."

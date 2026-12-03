@@ -39,7 +39,7 @@ module PWM11_channel (
 
     logic [11:0] duty_plus_nonoverlap;
 
-    // Keep the carry so dead time cannot wrap.
+    // extra carry bit to prevent dead-time wraparound
     assign duty_plus_nonoverlap = {1'b0, duty} + {1'b0, NONOVERLAP};
 
     // Turn PWM2 on after duty plus dead time and off at the end of the period.
@@ -58,14 +58,14 @@ module PWM11_channel (
         if (!rst_n) begin
             PWM1 <= 0;
         end else if (cnt >= duty) begin
-            // Suppress pulses shorter than the initial dead time.
+            // forward pulses suppressed when duty fits inside dead time
             PWM1 <= 0;
         end else if (cnt >= NONOVERLAP) begin
             PWM1 <= 1;
         end
     end
 
-    // Ignore current spikes just after bridge turn-on.
+    // current spike blanking just after bridge turn-on
     assign ovr_I_blank =
         ((cnt > NONOVERLAP) &&
          (cnt < ({1'b0, NONOVERLAP} + 12'd128))) ||

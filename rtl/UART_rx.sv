@@ -52,12 +52,12 @@ module UART_rx (
                     if (first) begin
                         bits_sent <= 0;
                         first <= 0;
-                        // Start sampling halfway through the start bit.
+                        // first sample at the middle of the start bit
                         counter <= 2603;
                     end else if(counter == 0) begin
                         // Sample the input and wait a period before the next sample.
                         shift_reg <= {RX2, shift_reg[8:1]};
-                        // Zero counts toward the 5208-clock bit period.
+                        // 5208 clocks per bit, including zero
                         counter <= 5207;
                         bits_sent <= bits_sent + 1;
                     end else begin
@@ -95,7 +95,7 @@ module UART_rx (
     
     // Detect a high-to-low transition on the synchronized RX signal.
     assign falling_edge = RX3 & !RX2;
-    // The sampled stop bit stays outside the payload.
+    // stop bit outside the eight-bit payload
     assign rx_data = shift_reg[7:0];
 
 endmodule
