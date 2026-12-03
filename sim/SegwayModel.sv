@@ -297,6 +297,7 @@ module SegwayModel(clk,RST_n,SS_n,SCLK,MISO,MOSI,INT,PWM1_lft,PWM2_lft,
   always_ff @(posedge clk, negedge rst_n)
     if (!rst_n)
       calc_physics <= 1'b0;
+    // Advance physics even when PWM is inactive.
     else if (time_since_calc[11])
 	  calc_physics <= 1'b1;
 	else

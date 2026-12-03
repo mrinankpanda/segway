@@ -351,6 +351,7 @@ module Segway_tb;
 
             $display("Checking overspeed warning");
             @(negedge clk);
+            // Bypass soft-start to test the exact threshold.
             force iDUT.iBAL.ss_tmr = 8'd255;
             force iDUT.iBAL.PID_cntrl = 12'sd1374;
             @(negedge clk);

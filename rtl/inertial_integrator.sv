@@ -9,6 +9,7 @@ module inertial_integrator (
 
     logic signed [26:0] ptch_int;
     logic signed [16:0] ptch_delta;
+    // Keep 11 fractional bits in the accumulator.
     assign ptch = ptch_int[26:11];
     localparam logic [15:0] PTCH_RT_OFFSET = 16'h0050;
     logic signed [15:0] ptch_rt_comp;
@@ -29,12 +30,14 @@ module inertial_integrator (
             fusion_up_q <= 1'b0;
         end else begin
             fusion_up_q <= (ptch_acc > ptch);
+            // Integrate each sensor sample once.
             if (vld) begin
                 ptch_int <= ptch_int + ptch_delta;
             end
         end
     end
 
+    // Nudge integrated pitch toward the accelerometer estimate.
     assign fusion_ptch_offset = fusion_up_q ? 16'sd1024 : -16'sd1024;
     assign ptch_delta = fusion_ptch_offset - ptch_rt_comp;
 

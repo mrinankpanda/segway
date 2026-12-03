@@ -23,6 +23,7 @@ for model in "$@"; do
         echo "Cannot read standard-cell model: $model" >&2
         exit 2
     fi
+    # Preserve model paths after changing directories.
     models+=("$(cd -- "$(dirname -- "$model")" && pwd -P)/$(basename -- "$model")")
 done
 
@@ -31,6 +32,7 @@ if [[ ! -s "$out/Segway.vg" ]]; then
     exit 2
 fi
 
+# Disable specify timing in the functional run.
 sim_options=(+nospecify)
 if [[ "${SEGWAY_TIMING:-0}" == 1 ]]; then
     if [[ ! -s "$out/Segway.sdf" ]]; then
@@ -51,6 +53,7 @@ vlog -sv -work work "$sim_dir/Segway_gate_tb.sv" 2>&1 | tee -a compile.log
 vsim -c -t 1ps -onfinish stop "${sim_options[@]}" work.Segway_gate_tb \
     -do 'onerror {quit -code 1}; run -all; quit -code 0' 2>&1 | tee sim.log
 
+# Timing violations can leave the exit status clean.
 if ! grep -Eq '^([#][[:space:]]*)?SEGWAY GATE TEST PASSED[[:space:]]*$' sim.log \
     || grep -Eiq '\*\* (error|fatal)|timing violation' sim.log; then
     echo "Gate simulation failed or did not reach the pass marker. See $run_dir/sim.log." >&2

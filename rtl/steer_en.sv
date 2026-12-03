@@ -29,6 +29,7 @@ assign diff_gt_1_4 = {1'b0, abs_diff} > (sum >> 2);
 
 // dropping four bits divides by 16
 assign sum_x15 = {sum, 4'b0000} - {4'b0000, sum};
+// Allow more imbalance once steering is enabled.
 assign diff_gt_15_16 = {1'b0, abs_diff} > sum_x15[16:4];
 
 // 50 MHz: 2^26 clocks = 1.34 seconds
@@ -68,6 +69,7 @@ always @(*) begin
         clr_tmr = 1;
         nxt_state = WAIT_RIDER;
       end else if (diff_gt_1_4)
+        // Require a continuous stretch of balanced loading.
         clr_tmr = 1;
       else if (tmr_full)
         nxt_state = STEERING;

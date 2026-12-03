@@ -100,6 +100,7 @@ module ADC128S_FC(clk,rst_n,SS_n,SCLK,MISO,MOSI,ld_cell_lft,ld_cell_rght,steerPo
             nxt_state = SECOND;
           end
         end
+		// Return the first frame's conversion during readback.
 		SECOND : begin		
 		  if (rdy_rise)
 			nxt_state = FIRST;

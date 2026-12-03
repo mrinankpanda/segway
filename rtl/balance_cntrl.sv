@@ -23,6 +23,7 @@ module balance_cntrl #(
   logic en_steer_q;
   logic balance_pwr_up;
 
+  // Wait for the first complete inertial sample.
   assign balance_pwr_up = pwr_up && inertial_ready;
 
   PID #(.fast_sim(fast_sim)) iPID (

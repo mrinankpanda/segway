@@ -67,6 +67,7 @@ proc synthesize_segway {} {
     if {$cap_ff_per_unit <= 0} {
         error "Invalid capacitance units in $library_name."
     }
+    # Convert the 50 fF target to library units.
     set load [expr {50.0 / $cap_ff_per_unit}]
 
     set clock_port [get_ports clk]

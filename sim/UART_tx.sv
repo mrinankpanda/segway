@@ -41,6 +41,7 @@ module UART_tx (
                 SEND: begin
                     if (counter == 13'd5207) begin
                         counter   <= 0;
+                        // Shift in ones for the stop bit and idle.
                         shift_reg <= {1'b1, shift_reg[8:1]};
                         bits_sent <= bits_sent + 1'b1;
 

@@ -52,6 +52,7 @@ module UART_rx (
                     if (first) begin
                         bits_sent <= 0;
                         first <= 0;
+                        // Start sampling halfway through the start bit.
                         counter <= 2603;
                     end else if(counter == 0) begin
                         // Sample the input and wait a period before the next sample.

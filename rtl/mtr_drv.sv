@@ -46,6 +46,7 @@ module mtr_drv(clk,rst_n,lft_spd,rght_spd,OVR_I_lft,OVR_I_rght,PWM1_lft,
       lft_spd_synch <= 12'h800;
       rght_spd_synch <= 12'h800;
     end else begin
+      // Map signed zero to midscale PWM duty.
       lft_cmd_q <= lft_spd + 12'h800;
       rght_cmd_q <= rght_spd + 12'h800;
 
@@ -158,6 +159,7 @@ module mtr_drv(clk,rst_n,lft_spd,rght_spd,OVR_I_lft,OVR_I_rght,PWM1_lft,
   ////////////////////////////////////////////////////
   // Running H-bridge in "fully driven" stiff mode //
   //////////////////////////////////////////////////
+  // Overcurrent on either bridge gates off both.
   assign PWM1_lft = (OVR_I_ff2 | ~OVR_I_inc_blank_n | OVR_I_shtdwn) ? 1'b0 : PWM_lft;
   assign PWM2_lft = (OVR_I_ff2 | ~OVR_I_inc_blank_n | OVR_I_shtdwn) ? 1'b0 : PWM_lft_n;
   assign PWM1_rght = (OVR_I_ff2 | ~OVR_I_inc_blank_n | OVR_I_shtdwn) ? 1'b0 : PWM_rght;

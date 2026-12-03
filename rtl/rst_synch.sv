@@ -4,6 +4,7 @@ module rst_synch (
     output logic rst_n
 );
     logic ff1;
+    // Assert immediately and release after two falling edges.
     always_ff @(negedge clk, negedge RST_n) begin
         if (!RST_n) begin
             ff1 <= 0;

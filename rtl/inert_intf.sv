@@ -104,6 +104,7 @@ module inert_intf(clk,rst_n,ptch,ptch_rt,vld,SS_n,SCLK,
 	 case (state)
 	   INIT1 : begin
 	     cmd = 16'h0D02;		// Enable INT1 for Gyro inert_data ready
+		  // Give the sensor time to settle after reset.
 		  if (&timer) begin
 		    wrt = 1;
 		    nxt_state = INIT2;
@@ -144,6 +145,7 @@ module inert_intf(clk,rst_n,ptch,ptch_rt,vld,SS_n,SCLK,
 	   end
 	   PTCHL : begin
 	     cmd = 16'hA300;		// read PTCH high next
+		  // Capture the previous SPI response before issuing another read.
 		  capture_ptchl = done;
 		  if (&timer[9:0]) begin
 		    wrt = 1;
@@ -172,6 +174,7 @@ module inert_intf(clk,rst_n,ptch,ptch_rt,vld,SS_n,SCLK,
 	   AZH : begin
 		  capture_AZh = done;
 		  if (&timer[9:0]) begin
+		    // Publish after both words have been assembled.
 		    vld = 1;
 		    nxt_state = WAIT;
 		  end else

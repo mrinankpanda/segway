@@ -135,6 +135,7 @@ module piezo_drv #(parameter fast_sim = 1) (
     always_comb begin
         next_state = state;
 
+        // Overspeed can interrupt a melody mid-note.
         if (too_fast_q) begin
             next_state = s_too_fast;
         end else if ((state == s_none) || (state == s_too_fast) ||
@@ -216,6 +217,7 @@ module piezo_drv #(parameter fast_sim = 1) (
                 next_repeat_duration = repeat_duration + increment;
             end
 
+            // Index 7 is the silent repeat gap.
             if (note_index == 7) begin
                 next_note_duration = 0;
                 if (repeat_duration >= 150000000 - increment) begin
