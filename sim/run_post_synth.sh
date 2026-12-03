@@ -32,7 +32,7 @@ done
 
 # synthesized netlist required for both simulation modes
 if [[ ! -s "$out/Segway.vg" ]]; then
-    echo "Missing $out/Segway.vg. Run dc_shell -f synth/synth_segway.tcl first." >&2
+    echo "Missing $out/Segway.vg. Run dc_shell -f synth/synth_segway.dc first." >&2
     exit 2
 fi
 
