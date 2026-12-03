@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+sim_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+root="$(cd -- "$sim_dir/.." && pwd -P)"
 out="$root/synth_out"
 
 if (( $# == 0 )); then
-    echo "Usage: bash run_post_synth.sh <standard-cell-model.v> [additional-model.v ...]" >&2
+    echo "Usage: bash sim/run_post_synth.sh <standard-cell-model.v> [additional-model.v ...]" >&2
     exit 2
 fi
 
@@ -26,7 +27,7 @@ for model in "$@"; do
 done
 
 if [[ ! -s "$out/Segway.vg" ]]; then
-    echo "Missing $out/Segway.vg. Run synth_segway.tcl first." >&2
+    echo "Missing $out/Segway.vg. Run dc_shell -f synth/synth_segway.tcl first." >&2
     exit 2
 fi
 
@@ -45,7 +46,7 @@ cd "$run_dir"
 
 vlib work
 vlog -work work "${models[@]}" "$out/Segway.vg" 2>&1 | tee compile.log
-vlog -sv -work work "$root/Segway_gate_tb.sv" 2>&1 | tee -a compile.log
+vlog -sv -work work "$sim_dir/Segway_gate_tb.sv" 2>&1 | tee -a compile.log
 
 vsim -c -t 1ps -onfinish stop "${sim_options[@]}" work.Segway_gate_tb \
     -do 'onerror {quit -code 1}; run -all; quit -code 0' 2>&1 | tee sim.log

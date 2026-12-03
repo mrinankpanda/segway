@@ -1,15 +1,15 @@
 .DS_Store
 
 # Questa / ModelSim generated files
-/work/
+work/
 *.mpf
 *.cr.mti
 *.wlf
-/transcript
+transcript
 
 # Design Compiler generated files
 /synth_out/
-/default.svf
+default.svf
 
 # Tool logs
 *.log
