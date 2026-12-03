@@ -10,10 +10,12 @@ module Segway_gate_tb;
     logic check_pwm = 1'b0;
 
     wire PWM1_lft, PWM2_lft, PWM1_rght, PWM2_rght;
-    // pin order for the expected forward and reverse patterns
     wire [3:0] pwm = {PWM1_lft, PWM2_lft, PWM1_rght, PWM2_rght};
 
-    // synthesized controller with the sensors held inactive
+    integer test_num;
+    integer pulse_num;
+    logic [1:0] fault_pins;
+
     Segway iDUT (
         .clk(clk), .RST_n(RST_n), .RX(1'b1),
         .INERT_SS_n(), .INERT_MOSI(), .INERT_SCLK(),
@@ -25,109 +27,140 @@ module Segway_gate_tb;
         .piezo_n(), .piezo()
     );
 
-    // 50 MHz board clock for simulation, 3 ns goal for STA
-    always #10 clk = ~clk;
+    always begin
+        #10 clk = ~clk;
+    end
 
-    // post-reset X and bridge-overlap checks after rising-edge logic settles
     always @(negedge clk) begin
         if (check_pwm) begin
-            if ((^pwm) === 1'bx)
-                $fatal(1, "Unknown motor PWM after reset");
-            if ((PWM1_lft && PWM2_lft) || (PWM1_rght && PWM2_rght))
-                $fatal(1, "Motor PWM outputs overlapped");
+            if ((^pwm) === 1'bx) begin
+                $error("Unknown motor PWM after reset");
+                $stop;
+            end
+
+            if ((PWM1_lft && PWM2_lft) || (PWM1_rght && PWM2_rght)) begin
+                $error("Motor PWM outputs overlapped");
+                $stop;
+            end
         end
     end
 
-    task automatic reset_and_check_neutral;
-        // assertions off during reset and PWM startup
-        check_pwm = 1'b0;
-        @(posedge clk);
-        #2 RST_n = 1'b0;
-        repeat (5) @(posedge clk);
-        // reset release offset from the clock edge
-        #2 RST_n = 1'b1;
-        // two full PWM periods for command and output settling
-        repeat (2 * PWM_PERIOD) @(negedge clk);
-        #1 check_pwm = 1'b1;
-        // idle UART and no inertial sample for neutral commands
-        @(posedge PWM1_lft);
-        @(negedge clk);
-        if (pwm !== 4'b1010)
-            $fatal(1, "Expected both forward PWM pins at neutral");
-        // both reverse pins active on the opposite PWM phase
-        @(posedge PWM2_lft);
-        @(negedge clk);
-        if (pwm !== 4'b0101)
-            $fatal(1, "Expected both reverse PWM pins at neutral");
-    endtask
-
-    task automatic pulse_overcurrent(input bit left_motor);
-        // single comparator pulse on the selected motor
-        OVR_I_lft = left_motor;
-        OVR_I_rght = !left_motor;
-        @(negedge clk);
-        OVR_I_lft = 1'b0;
-        OVR_I_rght = 1'b0;
-    endtask
-
-    task automatic check_overcurrent_shutdown(input bit left_motor);
-        // fault stimulus inside the 128-clock blanking window
-        @(posedge PWM1_lft);
-        repeat (32) @(negedge clk);
-        pulse_overcurrent(left_motor);
-        repeat (5) begin
-            @(negedge clk);
-            if (pwm !== 4'b1010)
-                $fatal(1, "Blanked overcurrent pulse interrupted PWM");
-        end
-
-        // separate PWM period for the unblanked fault test
-        @(posedge PWM1_lft);
-        // 200-clock offset beyond the forward turn-on blanking
-        repeat (200) @(negedge clk);
-        pulse_overcurrent(left_motor);
-        // margin for fault synchronization and gate delays
-        repeat (5) @(negedge clk);
-        if (pwm !== 4'b0000)
-            $fatal(1, "Unblanked overcurrent pulse did not interrupt both motors");
-
-        // same PWM phase after the bridge outputs go low
-        repeat (PWM_PERIOD - 6) @(negedge clk);
-        pulse_overcurrent(left_motor);
-        // one pulse per period, with extra pulses for count decay
-        repeat (34) begin
-            repeat (PWM_PERIOD - 1) @(negedge clk);
-            pulse_overcurrent(left_motor);
-        end
-        // pulse-free periods for distinguishing latch from transient recovery
-        repeat (2 * PWM_PERIOD) begin
-            @(negedge clk);
-            if (pwm !== 4'b0000)
-                $fatal(1, "Overcurrent did not latch both motors off");
-        end
-    endtask
-
     initial begin
-        $display("Checking neutral PWM and left overcurrent");
-        reset_and_check_neutral();
-        check_overcurrent_shutdown(1'b1);
+        // Pass 0 tests left, pass 1 tests right, and pass 2 checks recovery.
+        for (test_num = 0; test_num < 3; test_num = test_num + 1) begin
+            $display("Checking gate test pass %0d", test_num);
 
-        $display("Checking reset recovery and right overcurrent");
-        // reset-only recovery check before right-side fault injection
-        reset_and_check_neutral();
-        check_overcurrent_shutdown(1'b0);
+            check_pwm = 1'b0;
+            @(posedge clk);
+            #2 RST_n = 1'b0;
 
-        $display("Checking reset recovery after right overcurrent");
-        reset_and_check_neutral();
+            repeat (5) begin
+                @(posedge clk);
+            end
 
-        // pass marker consumed by the Questa runner
+            #2 RST_n = 1'b1;
+
+            repeat (2 * PWM_PERIOD) begin
+                @(negedge clk);
+            end
+
+            #1 check_pwm = 1'b1;
+
+            // Check both phases of neutral PWM.
+            @(posedge PWM1_lft);
+            @(negedge clk);
+            if (pwm !== 4'b1010) begin
+                $error("Expected both forward PWM pins at neutral");
+                $stop;
+            end
+
+            @(posedge PWM2_lft);
+            @(negedge clk);
+            if (pwm !== 4'b0101) begin
+                $error("Expected both reverse PWM pins at neutral");
+                $stop;
+            end
+
+            if (test_num < 2) begin
+                if (test_num == 0) begin
+                    fault_pins = 2'b10;
+                end else begin
+                    fault_pins = 2'b01;
+                end
+
+                // A pulse 32 clocks after turn-on is inside the blanking window.
+                @(posedge PWM1_lft);
+                repeat (32) begin
+                    @(negedge clk);
+                end
+
+                {OVR_I_lft, OVR_I_rght} = fault_pins;
+                @(negedge clk);
+                {OVR_I_lft, OVR_I_rght} = 2'b00;
+
+                repeat (5) begin
+                    @(negedge clk);
+                    if (pwm !== 4'b1010) begin
+                        $error("Blanked overcurrent pulse interrupted PWM");
+                        $stop;
+                    end
+                end
+
+                // A pulse 200 clocks after turn-on should interrupt PWM.
+                @(posedge PWM1_lft);
+                repeat (200) begin
+                    @(negedge clk);
+                end
+
+                {OVR_I_lft, OVR_I_rght} = fault_pins;
+                @(negedge clk);
+                {OVR_I_lft, OVR_I_rght} = 2'b00;
+
+                repeat (5) begin
+                    @(negedge clk);
+                end
+
+                if (pwm !== 4'b0000) begin
+                    $error("Unblanked overcurrent did not interrupt both motors");
+                    $stop;
+                end
+
+                // Six clocks have passed since the last pulse started.
+                // Wait until the same point in the next PWM period.
+                repeat (PWM_PERIOD - 6) begin
+                    @(negedge clk);
+                end
+
+                for (pulse_num = 0; pulse_num < 35; pulse_num = pulse_num + 1) begin
+                    {OVR_I_lft, OVR_I_rght} = fault_pins;
+                    @(negedge clk);
+                    {OVR_I_lft, OVR_I_rght} = 2'b00;
+
+                    if (pulse_num < 34) begin
+                        repeat (PWM_PERIOD - 1) begin
+                            @(negedge clk);
+                        end
+                    end
+                end
+
+                // Both motors should stay off after the pulses stop.
+                repeat (2 * PWM_PERIOD) begin
+                    @(negedge clk);
+                    if (pwm !== 4'b0000) begin
+                        $error("Overcurrent did not latch both motors off");
+                        $stop;
+                    end
+                end
+            end
+        end
+
         $display("SEGWAY GATE TEST PASSED");
-        $finish;
+        $stop;
     end
 
     initial begin
-        // watchdog for missing netlist edges or a stalled test
         #5ms;
-        $fatal(1, "Gate test timed out. Check the last stage printed.");
+        $error("Gate test timed out");
+        $stop;
     end
 endmodule
