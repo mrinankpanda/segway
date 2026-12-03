@@ -1,15 +1,16 @@
 .DS_Store
 
-# Questa / ModelSim generated files
+# local Questa libraries, project state, and waveforms
 work/
 *.mpf
 *.cr.mti
 *.wlf
 transcript
 
-# Design Compiler generated files
+# regenerated netlists, timing files, and synthesis reports
 /synth_out/
+# Design Compiler guidance file generated during synthesis
 default.svf
 
-# Tool logs
+# tool logs from local runs
 *.log

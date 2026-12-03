@@ -14,14 +14,14 @@ reg wrt;
 wire done;
 wire [15:0] rd_data, wt_data;
 
-// ADC128S command: 2 zeros 3 channel 11 zeros
-// second command is ignored
+// ADC128S command with channel in bits 13:11
 assign wt_data = {2'b00, channel, 11'h000};
 
 SPI_main iSPI(.clk(clk), .rst_n(rst_n), .wrt(wrt), .wt_data(wt_data),
   .done(done), .rd_data(rd_data), .SS_n(SS_n), .SCLK(SCLK), .MOSI(MOSI), .MISO(MISO));
 
 always_comb begin
+  // logical channel index mapped to board ADC channels
   case (channel_idx)
     0: channel = 3'd0;
     1: channel = 3'd4;
@@ -41,6 +41,7 @@ always_comb begin
   nxt_state = state;
   wrt = 0;
   case (state)
+    // new ADC work only when idle
     IDLE: begin
       if (nxt) begin
         wrt = 1;
@@ -48,15 +49,17 @@ always_comb begin
       end
     end
     WAIT_CONVERT: begin
+      // first frame for channel selection and conversion
       if (done)
         nxt_state = START_READ;
     end
     START_READ: begin
-      // 1 start state seperates the 2 requests and clears done
+      // second request pulse to clear the previous SPI done
       wrt = 1;
       nxt_state = WAIT_READ;
     end
     WAIT_READ: begin
+      // conversion result in the second frame
       if (done)
         nxt_state = UPDATE;
     end
@@ -65,7 +68,7 @@ always_comb begin
   endcase
 end
 
-// 2nd transaction updates holding register
+// one holding register updated after the second frame
 always_ff @(posedge clk or negedge rst_n)
   if (!rst_n) begin
     channel_idx <= 0;
@@ -74,6 +77,7 @@ always_ff @(posedge clk or negedge rst_n)
     steer_pot <= 0;
     batt <= 0;
   end else if (state == UPDATE) begin
+    // only the low 12 response bits used
     case (channel_idx)
       0: lft_ld <= rd_data[11:0];
       1: rght_ld <= rd_data[11:0];

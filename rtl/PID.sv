@@ -22,13 +22,15 @@ module PID #(parameter logic fast_sim = 1'b1) (
     logic [26:0] mux3, mux4;
     logic [26:0] long_tmr;
 
-    // Accumulates valid pitch errors unless overflow occurs and clear the integrator when the rider is off.
+    // sign extension to the accumulator width
     assign ptch_err_sat_extended = {{8{ptch_err_sat[9]}}, ptch_err_sat};
     // same-sign overflow from a flipped sum sign
     assign ov = ptch_err_sat_extended[17] == reg1[17] && ptch_err_sat_extended[17] != added[17];
+    // accumulator held on invalid samples or overflow
     assign mux1 = (vld && !ov) ? added : reg1;
     assign integrator = reg1;
     assign added = reg1 + ptch_err_sat_extended;
+    // step-off clear ahead of integration
     assign mux2 = rider_off ? 18'd0 : mux1;
 
     always_ff @(posedge clk, negedge rst_n) begin
@@ -39,6 +41,7 @@ module PID #(parameter logic fast_sim = 1'b1) (
         end
     end
 
+    // free-running soft-start counter between sensor updates
     always_ff @(posedge clk, negedge rst_n) begin
         if (!rst_n) begin
             long_tmr <= 0;
@@ -47,9 +50,10 @@ module PID #(parameter logic fast_sim = 1'b1) (
         end
     end
 
-    // Increment the soft-start timer while powered up, stopping when ss_tmr reaches 255.
+    // soft-start timer capped at a gain code of 255
     generate
         if (fast_sim) begin : gen_fast_timer
+            // 256 counts per fast_sim clock
             assign mux3 = (&long_tmr[26:19])
                         ? long_tmr : long_tmr + 27'd256;
         end else begin : gen_normal_timer
@@ -59,11 +63,12 @@ module PID #(parameter logic fast_sim = 1'b1) (
     endgenerate
     // soft-start reset on power loss
     assign mux4 = pwr_up ? mux3 : 27'd0;
+    // upper timer bits as the soft-start gain code
     assign ss_tmr = long_tmr[26:19];
 
 
 
-    // Scale the pitch rate and integrator by 64
+    // negative rate feedback with a 1/64 scale
     assign D_term = -(ptch_rt >>> 6);
     
     generate
@@ -72,13 +77,15 @@ module PID #(parameter logic fast_sim = 1'b1) (
             assign I_term =
                 (!integrator[17] && |integrator[16:15]) ? 15'sh3FFF : (integrator[17] && !(&integrator[16:15])) ? 15'sh4000 : integrator[15:1];
         end else begin : gen_normal
+            // normal integral gain of 1/64 with sign extension
             assign I_term = {{3{integrator[17]}}, integrator[17:6]};
         end
     endgenerate
 
-    // Saturate the pitch error to the signed 10-bit range of -512 to 511.
+    // pitch error clamped to the signed 10-bit range
     always_comb begin
         if(ptch[15]) begin
+            // upper bits all ones for an in-range negative value
             if (~(&(ptch[14:9]))) begin
                 ptch_err_sat = 10'b1000000000;
             end else begin
@@ -93,12 +100,14 @@ module PID #(parameter logic fast_sim = 1'b1) (
         end
     end
 
+    // proportional term from the clipped pitch error
     assign P_term = ptch_err_sat * P_COEFF;
     assign sum = P_term + D_term + I_term;
 
-    // Saturate the PID sum to the signed 12-bit range of -2048 to 2047.
+    // motor command clamped to the signed 12-bit range
     always_comb begin
         if(sum[15]) begin
+            // upper bits checked before narrowing the sum
             if (!(&(sum[14:11]))) begin
                 out = 12'b100000000000;
             end else begin

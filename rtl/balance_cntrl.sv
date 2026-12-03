@@ -15,7 +15,6 @@ module balance_cntrl #(
   output logic        too_fast
 );
 
-  // Internal connections between PID and SegwayMath
   logic [11:0] PID_cntrl;
   logic [11:0] PID_cntrl_q;
   logic [7:0]  ss_tmr;
@@ -26,6 +25,7 @@ module balance_cntrl #(
   // balance enable after the first complete inertial sample
   assign balance_pwr_up = pwr_up && inertial_ready;
 
+  // pitch loop and soft-start ramp with a shared power gate
   PID #(.fast_sim(fast_sim)) iPID (
     .clk(clk),
     .rst_n(rst_n),
@@ -41,17 +41,20 @@ module balance_cntrl #(
   always_ff @(posedge clk, negedge rst_n) begin
       if (!rst_n) begin
           PID_cntrl_q <= 12'd0;
+          // startup interlock cleared only by reset
           inertial_ready <= 1'b0;
           en_steer_q <= 1'b0;
       end else begin
           // registered PID output and steering enable before mixing
           PID_cntrl_q <= PID_cntrl;
           en_steer_q <= en_steer;
+          // sensor-ready latch set by the first valid sample
           if (vld) begin
               inertial_ready <= 1'b1;
           end
       end
   end
+  // registered control and steering input into the wheel mixer
   SegwayMath iMATH (
     .PID_cntrl(PID_cntrl_q),
     .ss_tmr(ss_tmr),

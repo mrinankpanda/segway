@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
+# pipeline failures carried through tee
 set -euo pipefail
 
+# repo paths resolved from the script location
 sim_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 root="$(cd -- "$sim_dir/.." && pwd -P)"
 out="$root/synth_out"
@@ -10,6 +12,7 @@ if (( $# == 0 )); then
     exit 2
 fi
 
+# Questa tools required before opening a run directory
 for tool in vlib vlog vsim; do
     if ! command -v "$tool" >/dev/null; then
         echo "$tool is unavailable. Run from a Questa shell (mentor-run on CAE)." >&2
@@ -27,6 +30,7 @@ for model in "$@"; do
     models+=("$(cd -- "$(dirname -- "$model")" && pwd -P)/$(basename -- "$model")")
 done
 
+# synthesized netlist required for both simulation modes
 if [[ ! -s "$out/Segway.vg" ]]; then
     echo "Missing $out/Segway.vg. Run dc_shell -f synth/synth_segway.tcl first." >&2
     exit 2
@@ -39,17 +43,21 @@ if [[ "${SEGWAY_TIMING:-0}" == 1 ]]; then
         echo "Missing $out/Segway.sdf for the timing run." >&2
         exit 2
     fi
+    # maximum SDF delays on the synthesized DUT instance
     sim_options=(-sdfmax "/Segway_gate_tb/iDUT=$out/Segway.sdf")
 fi
 
+# separate Questa library and logs per run
 run_dir="$(mktemp -d "$out/gate_run.XXXXXX")"
 echo "Gate simulation logs: $run_dir"
 cd "$run_dir"
 
 vlib work
+# Verilog cell models and netlist compiled before the SV testbench
 vlog -work work "${models[@]}" "$out/Segway.vg" 2>&1 | tee compile.log
 vlog -sv -work work "$sim_dir/Segway_gate_tb.sv" 2>&1 | tee -a compile.log
 
+# 1 ps simulation precision for SDF delay annotation
 vsim -c -t 1ps -onfinish stop "${sim_options[@]}" work.Segway_gate_tb \
     -do 'onerror {quit -code 1}; run -all; quit -code 0' 2>&1 | tee sim.log
 

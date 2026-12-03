@@ -4,12 +4,13 @@ module rst_synch (
     output logic rst_n
 );
     logic ff1;
-    // immediate assertion, release after two falling edges
+    // async assertion and release after two falling edges
     always_ff @(negedge clk, negedge RST_n) begin
         if (!RST_n) begin
             ff1 <= 0;
             rst_n <= 0;
         end else begin
+            // half a clock before rising-edge logic leaves reset
             ff1 <= 1;
             rst_n <= ff1;
         end

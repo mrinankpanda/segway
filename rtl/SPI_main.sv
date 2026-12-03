@@ -39,6 +39,7 @@ module SPI_main (
             state <= next_state;
 
             if (start) begin
+                // active-low select and done clear for a new frame
                 SS_n <= 1'b0;
                 done <= 1'b0;
             end else if (set_done) begin
@@ -47,16 +48,17 @@ module SPI_main (
                 done <= 1'b1;
             end
 
-            // Load the divider or count to generate SCLK.
+            // divider reloaded at frame entry and after the last bit
             if (ld_SCLK)
                 // SCLK high during chip-select setup
                 SCLK_div <= 4'b1011;
             else if (count_en)
                 SCLK_div <= SCLK_div + 1'b1;
 
-            // Load outgoing data or shift in the sampled MISO bit.
+            // shared shift register for transmit data and receive bits
             if (init) begin
                 shift_reg <= wt_data;
+                // bit count for completed shifts, excluding the porch
                 bit_counter <= 0;
                 porch <= 1;
             end else begin
@@ -69,7 +71,7 @@ module SPI_main (
                     porch <= 0;
             end
 
-            // Sample MISO on the rising edge of SCLK.
+            // MISO latched on the rising edge before the next shift
             if (sample_en) begin
                 MISO_sample <= MISO;
             end
@@ -77,11 +79,13 @@ module SPI_main (
             if (clr_rd) begin
                 rd_data <= '0;
             end else if (set_done) begin
+                // completed receive word held for the caller
                 rd_data <= shift_reg;
             end
         end
     end
 
+    // MSB-first transmit and divide-by-16 serial clock
     assign MOSI = shift_reg[15];
     assign SCLK = SCLK_div[3];
 
@@ -103,7 +107,7 @@ module SPI_main (
                 ld_SCLK = 1;
                 clr_rd = 1;
 
-                //starts if wrt signal is asserted
+                // first request from the idle state
                 if (wrt) begin
                     start = 1;
                     next_state = SHIFT;
@@ -114,18 +118,19 @@ module SPI_main (
                 count_en = 1;
 
                 if (SCLK_div == 4'b1111) begin
-                    // skips shifting on the first falling edge.
+                    // first falling edge reserved for the outgoing MSB
                     if (porch == 1) begin
                         clr_porch = 1;
                     end else begin
                         shift_en = 1;
 
-                        // prevents another falling edge after the last bit
+                        // idle-high clock after the final shift
                         if (bit_counter == 5'd15)
                             ld_SCLK = 1;
                     end
                 end
 
+                // divider 7 to 8 transition for the rising edge
                 if (SCLK_div == 4'b0111) begin
                     sample_en = 1;
                 end
@@ -138,7 +143,7 @@ module SPI_main (
             end
 
             DONE: begin
-                //starts shifting again if wrt is asserted
+                // back-to-back requests directly from DONE
                 if (wrt) begin
                     init = 1;
                     start = 1;

@@ -7,7 +7,7 @@ module UART_tx (
     logic [3:0] bits_sent;
     logic [8:0] shift_reg;
 
-    // States for waiting, transmitting the UART data, and completing transmission
+    // frame state with an explicit completion step
     typedef enum logic [1:0] {
         IDLE,
         SEND,
@@ -19,6 +19,7 @@ module UART_tx (
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             counter   <= 0;
+            // UART idle high on reset
             shift_reg <= '1;
             bits_sent <= 0;
             tx_done   <= 0;
@@ -32,13 +33,14 @@ module UART_tx (
                     bits_sent <= 0;
 
                     if (trmt) begin
-                        // Load the data with a 0 in the lsb
+                        // low start bit ahead of the LSB-first byte
                         shift_reg <= {tx_data, 1'b0};
                         tx_done   <= 0;
                     end
                 end
 
                 SEND: begin
+                    // 5208 clocks per bit at about 9600 baud
                     if (counter == 13'd5207) begin
                         counter   <= 0;
                         // ones shifted in for stop and idle
@@ -57,10 +59,12 @@ module UART_tx (
                     counter   <= 0;
                     bits_sent <= 0;
 
+                    // next byte accepted immediately from DONE
                     if (trmt) begin
                         shift_reg <= {tx_data, 1'b0};
                         tx_done   <= 0;
                     end else begin
+                        // high line level between frames
                         shift_reg <= '1;
                     end
                 end
@@ -80,6 +84,7 @@ module UART_tx (
             end
 
             SEND: begin
+                // completion after the full stop-bit interval
                 if ((bits_sent == 4'd9) && (counter == 13'd5207))
                     next_state = DONE;
                 else
@@ -97,7 +102,7 @@ module UART_tx (
         endcase
     end
 
-    // Drive TX from the shift register's least significant bit.
+    // LSB-first output from the transmit shift register
     assign TX = shift_reg[0];
 
 endmodule

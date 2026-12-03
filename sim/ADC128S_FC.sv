@@ -1,22 +1,13 @@
 module ADC128S_FC(clk,rst_n,SS_n,SCLK,MISO,MOSI,ld_cell_lft,ld_cell_rght,steerPot,batt);
-  //////////////////////////////////////////////////|
-  // Model of a National Semi Conductor ADC128S    ||
-  // 12-bit A2D converter.  NOTE: this model       ||
-  // is used in the "Segway" project and gives a   ||
-  // warning for any channels other than 0,4,5,6   ||
-  // The first two readings will return 0xC00, the ||
-  // next two will return 0xBF0, next two after    ||
-  //  that return 0xBE...                          ||
-  ///////////////////////////////////////////////////
 
-  input clk,rst_n;		// clock and active low asynch reset
+  input clk,rst_n;		// clock and active-low async reset
   input SS_n;			// active low secondary select
   input SCLK;			// Serial clock
   input MOSI;			// serial data in from main
-  input [11:0] ld_cell_lft;		// reading you want for ld_cell_lft
-  input [11:0] ld_cell_rght;	// reading you want for ld_cell_rght
-  input [11:0] steerPot;		// steering potentiometer input
-  input [11:0] batt;			// reading you want for batt
+  input [11:0] ld_cell_lft;		// testbench value for left load, channel 0
+  input [11:0] ld_cell_rght;	// testbench value for right load, channel 4
+  input [11:0] steerPot;		// steering potentiometer, channel 5
+  input [11:0] batt;			// battery reading, channel 6
   
   output MISO;			// serial data out to main
   
@@ -27,31 +18,24 @@ module ADC128S_FC(clk,rst_n,SS_n,SCLK,MISO,MOSI,ld_cell_lft,ld_cell_rght,steerPo
   
   state_t state,nxt_state;
   
-  ///////////////////////////////////////////////
-  // Registers needed in design declared next //
-  /////////////////////////////////////////////
-  reg rdy_ff;				// used for edge detection on rdy
-  reg [2:0] channel;		// pointer to last channel specified for A2D conversion to be performed on.
+  reg rdy_ff;				// previous ready level for edge detection
+  reg [2:0] channel;		// most recently selected channel
   reg [11:0] value;
   
-  /////////////////////////////////////////////
-  // SM outputs declared as type logic next //
-  ///////////////////////////////////////////
   logic update_ch;
 
-  ////////////////////////////////
-  // Instantiate SPI interface //
-  //////////////////////////////
+  // SPI shift model carrying commands in and conversion results out
   SPI_ADC128S iSPI(.clk(clk),.rst_n(rst_n),.SS_n(SS_n),.SCLK(SCLK),.MISO(MISO),
                  .MOSI(MOSI),.A2D_data(A2D_data),.cmd(cmd),.rdy(rdy));
 
 	  
-  //// channel pointer ////	  
+  // channel field latched after the conversion command
   always_ff @(posedge clk, negedge rst_n)
     if (!rst_n)
 	  channel <= 3'b000;
 	else if (update_ch) begin
 	  channel <= cmd[13:11];
+	  // warning check on the previously latched channel
 	  if ((channel!=3'b000) && (channel!=3'b100) && (channel!=3'b101) && (channel!=3'b110))
 	    $display("WARNING: Only channels 0,4,5,6 of A2D valid for this version of ADC128S\n");
 	end
@@ -61,20 +45,21 @@ module ADC128S_FC(clk,rst_n,SS_n,SCLK,MISO,MOSI,ld_cell_lft,ld_cell_rght,steerPo
 	  // unknown output before the first conversion
 	  value <= 12'hxxx;
 	else if (update_ch)
+	  // selected testbench input sampled at command completion
 	  value <= (cmd[13:11]==3'b000) ? ld_cell_lft :
 	           (cmd[13:11]==3'b100) ? ld_cell_rght :
 			   (cmd[13:11]==3'b101) ? steerPot :
 			   (cmd[13:11]==3'b110) ? batt :
-			   12'hxxx;		// not a used channel
+			   12'hxxx;		// unknown result for an unsupported channel
 	  
-  //// Infer state register next ////
   always_ff @(posedge clk, negedge rst_n)
     if (!rst_n)
+	  // first frame after reset reserved for conversion
 	  state <= FIRST;
 	else
 	  state <= nxt_state;
 	  
-  //// positive edge detection on rdy ////
+  // one ready event per completed SPI frame
   always_ff @(posedge clk, negedge rst_n)
     if (!rst_n)
 	  rdy_ff <= 1'b0;
@@ -83,14 +68,9 @@ module ADC128S_FC(clk,rst_n,SS_n,SCLK,MISO,MOSI,ld_cell_lft,ld_cell_rght,steerPo
   assign rdy_rise = rdy & ~rdy_ff;
   
 
-  //////////////////////////////////////
-  // Implement state tranisiton logic //
-  /////////////////////////////////////
   always_comb
     begin
-      //////////////////////
-      // Default outputs //
-      ////////////////////
+      // conversion held unless the first frame just completed
       update_ch = 0;
       nxt_state = FIRST;	  
 
@@ -111,6 +91,7 @@ module ADC128S_FC(clk,rst_n,SS_n,SCLK,MISO,MOSI,ld_cell_lft,ld_cell_rght,steerPo
       endcase
     end
 	
+  // zero-padded 12-bit result in a 16-bit SPI frame
   assign A2D_data = {4'b0000,value};
 
 endmodule  

@@ -30,6 +30,7 @@ module piezo_drv #(parameter fast_sim = 1) (
     localparam c7clocks = 11945;
     localparam e7clocks = 9480;
     localparam g7clocks = 7972;
+    // 64x timer steps for faster simulation
     localparam increment = fast_sim ? 64 : 1;
 
     logic [24:0] note_duration;
@@ -43,6 +44,7 @@ module piezo_drv #(parameter fast_sim = 1) (
 
     logic en_steer_q, too_fast_q, batt_low_q;
 
+    // registered alert inputs for melody selection
     always_ff @(posedge clk, negedge rst_n) begin
         if (!rst_n) begin
             en_steer_q <= 1'b0;
@@ -64,18 +66,22 @@ module piezo_drv #(parameter fast_sim = 1) (
         end else begin
             note_state <= note_next_state;
 
+            // fixed complementary levels during silence
             if (note_next_state == NONE) begin
                 note_freq_duration <= 0;
                 piezo <= 0;
                 piezo_n <= 1;
             end else if ((note_next_state != note_state) ||
                          (state != next_state)) begin
+                // tone counter restart on a note or melody change
                 note_freq_duration <= 0;
             end else begin
                 case (note_state)
                     G6 : begin
+                        // terminal compare adjusted for the current timer step
                         if (note_freq_duration >= g6clocks - increment) begin
                             note_freq_duration <= 0;
+                            // opposite outputs toggled together for differential piezo drive
                             piezo <= !piezo;
                             piezo_n <= !piezo_n;
                         end else begin
@@ -119,6 +125,7 @@ module piezo_drv #(parameter fast_sim = 1) (
         end
     end
 
+    // melody state, note index, and timers latched together
     always_ff @(posedge clk, negedge rst_n) begin
         if (!rst_n) begin
             state <= s_none;
@@ -139,6 +146,7 @@ module piezo_drv #(parameter fast_sim = 1) (
         // mid-note interruption for overspeed
         if (too_fast_q) begin
             next_state = s_too_fast;
+        // regular alert selection at idle, the gap, or overspeed exit
         end else if ((state == s_none) || (state == s_too_fast) ||
                      (note_index == 7)) begin
             // low battery ahead of steering confirmation
@@ -152,12 +160,14 @@ module piezo_drv #(parameter fast_sim = 1) (
         end
     end
 
+    // note lengths in normal-speed clock counts
     localparam SHORT_NOTE = 4194304;
     localparam MID_NOTE = 8388608;
     localparam LONG_NOTE = 16777216;
     logic [24:0] note_limit;
 
     always_comb begin
+        // zero duration for silence or an unused note index
         note_limit = 0;
         case (state)
             s_en_steer: begin
@@ -196,6 +206,7 @@ module piezo_drv #(parameter fast_sim = 1) (
                 if (state == s_too_fast) begin
                     next_repeat_duration = 0;
                 end
+                // note advance only for an active duration entry
                 if (note_limit != 0) begin
                     if (note_duration >= note_limit) begin
                         // three-note loop during overspeed
@@ -214,7 +225,7 @@ module piezo_drv #(parameter fast_sim = 1) (
             end
         endcase
 
-        // Count the repeat interval during playback too.
+        // three-second repeat interval measured from the melody start
         if ((state == s_en_steer) || (state == s_batt_low)) begin
             if (repeat_duration < 150000000 - increment) begin
                 next_repeat_duration = repeat_duration + increment;
@@ -223,6 +234,7 @@ module piezo_drv #(parameter fast_sim = 1) (
             // silent repeat gap at index 7
             if (note_index == 7) begin
                 next_note_duration = 0;
+                // repeat restart after the quiet gap
                 if (repeat_duration >= 150000000 - increment) begin
                     next_note_index = 0;
                     next_repeat_duration = 0;
@@ -230,6 +242,7 @@ module piezo_drv #(parameter fast_sim = 1) (
             end
         end
 
+        // fresh timers and first note after a melody change
         if (state != next_state) begin
             next_note_index = 0;
             next_note_duration = 0;
@@ -237,10 +250,11 @@ module piezo_drv #(parameter fast_sim = 1) (
         end
     end
 
-    // Keep the note and its index lined up on the same clock edge.
+    // pitch and note index registered on the same edge
     always_comb begin
         note_next_state = NONE;
 
+        // pitch lookup using the upcoming melody and note index
         case (next_state)
             s_en_steer : begin
                 if (next_note_index == 0) begin

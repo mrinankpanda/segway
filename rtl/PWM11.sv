@@ -9,7 +9,7 @@ module PWM11 (
 );
     logic [10:0] cnt;
 
-    // Count from 0 to 2047, then wrap around to 0.
+    // 11-bit wraparound for a 2048-clock period
     always_ff @(posedge clk, negedge rst_n) begin
         if (!rst_n) begin
             cnt <= 0;
@@ -18,6 +18,7 @@ module PWM11 (
         end
     end
 
+    // period boundary for updating the duty command
     assign PWM_synch = ~|cnt;
 
     PWM11_channel channel (
@@ -35,6 +36,7 @@ module PWM11_channel (
     output logic PWM1, PWM2,
     output logic ovr_I_blank
 );
+    // 64 clocks with both bridge commands low at each transition
     localparam logic [10:0] NONOVERLAP = 11'h040;
 
     logic [11:0] duty_plus_nonoverlap;
@@ -42,10 +44,11 @@ module PWM11_channel (
     // extra carry bit to prevent dead-time wraparound
     assign duty_plus_nonoverlap = {1'b0, duty} + {1'b0, NONOVERLAP};
 
-    // Turn PWM2 on after duty plus dead time and off at the end of the period.
+    // PWM2 window after duty plus dead time
     always_ff @(posedge clk, negedge rst_n) begin
         if (!rst_n) begin
             PWM2 <= 0;
+        // PWM2 off at the final count before rollover
         end else if (&cnt) begin
             PWM2 <= 0;
         end else if (cnt >= duty_plus_nonoverlap) begin
@@ -53,7 +56,7 @@ module PWM11_channel (
         end
     end
 
-    // Turn PWM1 on after the initial dead time and off when the count reaches duty.
+    // PWM1 window between initial dead time and duty
     always_ff @(posedge clk, negedge rst_n) begin
         if (!rst_n) begin
             PWM1 <= 0;
@@ -66,6 +69,7 @@ module PWM11_channel (
     end
 
     // current spike blanking just after bridge turn-on
+    // 128-clock blanking window after either PWM turn-on
     assign ovr_I_blank =
         ((cnt > NONOVERLAP) &&
          (cnt < ({1'b0, NONOVERLAP} + 12'd128))) ||

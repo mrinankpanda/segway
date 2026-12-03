@@ -10,8 +10,10 @@ module Segway_gate_tb;
     logic check_pwm = 1'b0;
 
     wire PWM1_lft, PWM2_lft, PWM1_rght, PWM2_rght;
+    // pin order for the expected forward and reverse patterns
     wire [3:0] pwm = {PWM1_lft, PWM2_lft, PWM1_rght, PWM2_rght};
 
+    // synthesized controller with the sensors held inactive
     Segway iDUT (
         .clk(clk), .RST_n(RST_n), .RX(1'b1),
         .INERT_SS_n(), .INERT_MOSI(), .INERT_SCLK(),
@@ -23,9 +25,10 @@ module Segway_gate_tb;
         .piezo_n(), .piezo()
     );
 
-    // The board runs at 50 MHz. The 3 ns synthesis target is checked in STA.
+    // 50 MHz board clock for simulation, 3 ns goal for STA
     always #10 clk = ~clk;
 
+    // post-reset X and bridge-overlap checks after rising-edge logic settles
     always @(negedge clk) begin
         if (check_pwm) begin
             if ((^pwm) === 1'bx)
@@ -36,19 +39,22 @@ module Segway_gate_tb;
     end
 
     task automatic reset_and_check_neutral;
+        // assertions off during reset and PWM startup
         check_pwm = 1'b0;
         @(posedge clk);
         #2 RST_n = 1'b0;
         repeat (5) @(posedge clk);
         // reset release offset from the clock edge
         #2 RST_n = 1'b1;
+        // two full PWM periods for command and output settling
         repeat (2 * PWM_PERIOD) @(negedge clk);
         #1 check_pwm = 1'b1;
-        // RX is idle, so the controller is unauthorized and commands neutral.
+        // idle UART and no inertial sample for neutral commands
         @(posedge PWM1_lft);
         @(negedge clk);
         if (pwm !== 4'b1010)
             $fatal(1, "Expected both forward PWM pins at neutral");
+        // both reverse pins active on the opposite PWM phase
         @(posedge PWM2_lft);
         @(negedge clk);
         if (pwm !== 4'b0101)
@@ -56,6 +62,7 @@ module Segway_gate_tb;
     endtask
 
     task automatic pulse_overcurrent(input bit left_motor);
+        // single comparator pulse on the selected motor
         OVR_I_lft = left_motor;
         OVR_I_rght = !left_motor;
         @(negedge clk);
@@ -64,7 +71,7 @@ module Segway_gate_tb;
     endtask
 
     task automatic check_overcurrent_shutdown(input bit left_motor);
-        // The blanking interval lasts 128 clocks after the forward PWM rises.
+        // fault stimulus inside the 128-clock blanking window
         @(posedge PWM1_lft);
         repeat (32) @(negedge clk);
         pulse_overcurrent(left_motor);
@@ -74,7 +81,9 @@ module Segway_gate_tb;
                 $fatal(1, "Blanked overcurrent pulse interrupted PWM");
         end
 
+        // separate PWM period for the unblanked fault test
         @(posedge PWM1_lft);
+        // 200-clock offset beyond the forward turn-on blanking
         repeat (200) @(negedge clk);
         pulse_overcurrent(left_motor);
         // margin for fault synchronization and gate delays
@@ -82,14 +91,15 @@ module Segway_gate_tb;
         if (pwm !== 4'b0000)
             $fatal(1, "Unblanked overcurrent pulse did not interrupt both motors");
 
-        // Keep the stimulus at the same PWM phase even after outputs stop.
+        // same PWM phase after the bridge outputs go low
         repeat (PWM_PERIOD - 6) @(negedge clk);
         pulse_overcurrent(left_motor);
+        // one pulse per period, with extra pulses for count decay
         repeat (34) begin
             repeat (PWM_PERIOD - 1) @(negedge clk);
             pulse_overcurrent(left_motor);
         end
-        // Stop pulsing. A transient trip would recover at the next PWM period.
+        // pulse-free periods for distinguishing latch from transient recovery
         repeat (2 * PWM_PERIOD) begin
             @(negedge clk);
             if (pwm !== 4'b0000)
@@ -103,17 +113,20 @@ module Segway_gate_tb;
         check_overcurrent_shutdown(1'b1);
 
         $display("Checking reset recovery and right overcurrent");
+        // reset-only recovery check before right-side fault injection
         reset_and_check_neutral();
         check_overcurrent_shutdown(1'b0);
 
         $display("Checking reset recovery after right overcurrent");
         reset_and_check_neutral();
 
+        // pass marker consumed by the Questa runner
         $display("SEGWAY GATE TEST PASSED");
         $finish;
     end
 
     initial begin
+        // watchdog for missing netlist edges or a stalled test
         #5ms;
         $fatal(1, "Gate test timed out. Check the last stage printed.");
     end

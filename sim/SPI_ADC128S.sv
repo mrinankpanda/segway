@@ -1,40 +1,26 @@
 module SPI_ADC128S(clk,rst_n,SS_n,SCLK,MISO,MOSI,A2D_data,cmd,rdy);
-  ///////////////////////////////////////////////////////
-  // Model of a SPI Secondary similar to what might be ||
-  // found in a National Semi Conductor ADC128S        ||
-  // 12-bit A2D converter.  NOTE: this model           ||
-  // returns 0xABCD for the first read, and            ||
-  // whatever you wrote to it last for subsequent      ||
-  // reads.                                            ||
-  ///////////////////////////////////////////////////////
 
-  input clk,rst_n;			// clock and active low asynch reset
+  input clk,rst_n;			// clock and active-low async reset
   input SS_n;				// active low secondary select
   input SCLK;				// Serial clock
   input MOSI;				// serial data in from main
-  input [15:0] A2D_data;	// Data A2D is sending
+  input [15:0] A2D_data;	// conversion data for the next selected SPI frame
   
   output MISO;				// serial data out to main
-  output reg rdy;			// asserted when a transaction completes
+  output reg rdy;			// frame complete level held until a new selection
   output [15:0] cmd;		// command to the A2D
   
   typedef enum reg[1:0] {IDLE,SKIP_1st,WAIT_SSn} state_t;
-  ///////////////////////////////////////////////
-  // Registers needed in design declared next //
-  /////////////////////////////////////////////
   state_t state,nstate;
   reg [15:0] shft_reg_tx;	// SPI shift register for transmitted data
   reg [15:0] shft_reg_rx;	// SPI shift register for received data
-  reg SCLK_ff1,SCLK_ff2;	// used for falling edge detection of SCLK
+  reg SCLK_ff1,SCLK_ff2;	// current and previous SCLK samples
   
-  /////////////////////////////////////////////
-  // SM outputs declared as type logic next //
-  ///////////////////////////////////////////
   logic ld_shft_reg, shift_tx, shift_rx, clr_rdy, set_rdy;
   
   wire SCLK_fall,SCLK_rise;
   
-  //// Implement falling edge detection of SCLK ////
+  // idle-high SCLK history to avoid a reset edge
   always_ff @(posedge clk, negedge rst_n)
     if (!rst_n)
 	  begin
@@ -47,14 +33,11 @@ module SPI_ADC128S(clk,rst_n,SS_n,SCLK,MISO,MOSI,A2D_data,cmd,rdy);
 		SCLK_ff2 <= SCLK_ff1;
 	  end  
 	  
-  /////////////////////////////////////////////////////
-  // If SCLK_ff2 is still high, but SCLK_ff1 is low //
-  // then a negative edge of SCLK has occurred.    //
-  //////////////////////////////////////////////////
+  // edge pulses from consecutive samples of the SPI clock
   assign SCLK_fall = ~SCLK_ff1 & SCLK_ff2;
   assign SCLK_rise = SCLK_ff1 & ~SCLK_ff2;
   
-  //// Implement rdy as a set/reset flop ////
+  // ready set on deselect and cleared on select
   always_ff @(posedge clk, negedge rst_n)
     if (!rst_n)
 	  rdy <= 1'b0;
@@ -63,16 +46,16 @@ module SPI_ADC128S(clk,rst_n,SS_n,SCLK,MISO,MOSI,A2D_data,cmd,rdy);
 	else if (set_rdy)
 	  rdy <= 1'b1;
 
-  //// Infer main SPI shift register ////
+  // MSB-first transmit data shifted on falling edges
   always_ff @(posedge clk, negedge rst_n)
     if (!rst_n)
 	  shft_reg_tx <= 16'h0000;
 	else if (shift_tx)
 	  shft_reg_tx <= {shft_reg_tx[14:0],1'b0};
-	else if (clr_rdy)				// will transmit what we received next time
+	else if (clr_rdy)				// prepared ADC result latched at frame start
 	  shft_reg_tx <= A2D_data;
 
-  //// Infer main SPI shift register ////
+  // MOSI capture on rising edges, MSB first
   always_ff @(posedge clk, negedge rst_n)
     if (!rst_n)
 	  shft_reg_rx <= 16'h0000;
@@ -80,21 +63,16 @@ module SPI_ADC128S(clk,rst_n,SS_n,SCLK,MISO,MOSI,A2D_data,cmd,rdy);
 	  shft_reg_rx <= {shft_reg_rx[14:0],MOSI};	
 
   
-  //// Infer state register next ////
+  // FSM reset to unselected
   always @(posedge clk, negedge rst_n)
     if (!rst_n)
 	  state <= IDLE;
 	else
 	  state <= nstate;
 
-  //////////////////////////////////////
-  // Implement state tranisiton logic //
-  /////////////////////////////////////
   always_comb
     begin
-      //////////////////////
-      // Default outputs //
-      ////////////////////
+	  // no shifts or ready strobes without an active frame
 	  ld_shft_reg = 0;
       shift_tx = 0;
 	  shift_rx = 0;
@@ -110,7 +88,7 @@ module SPI_ADC128S(clk,rst_n,SS_n,SCLK,MISO,MOSI,A2D_data,cmd,rdy);
           end
         end
 		SKIP_1st : begin		
-		  //// Skip the first SCLK fall ////
+		  // first falling edge without a transmit shift
 		  shift_rx = SCLK_rise;
 		  if (SCLK_fall)
 		    nstate = WAIT_SSn;
@@ -118,10 +96,7 @@ module SPI_ADC128S(clk,rst_n,SS_n,SCLK,MISO,MOSI,A2D_data,cmd,rdy);
 		    nstate = SKIP_1st;
 		end
 		WAIT_SSn : begin
-		  /////////////////////////////////////
-		  // shift on falling edges of SCLK //
-		  // and wait for rise of SS_n     //
-		  //////////////////////////////////
+		  // transmit on falling edges and receive on rising edges
 		  shift_tx = SCLK_fall;
 		  shift_rx = SCLK_rise;
 		  if (SS_n) begin
@@ -134,9 +109,10 @@ module SPI_ADC128S(clk,rst_n,SS_n,SCLK,MISO,MOSI,A2D_data,cmd,rdy);
       endcase
     end
 
-  ///// MISO is shift_reg[15] with a tri-state ///////////
+  // shared MISO bus released when deselected
   assign MISO = (SS_n) ? 1'bz : shft_reg_tx[15];
 
+  // completed receive word for the ADC command decoder
   assign cmd = shft_reg_rx[15:0];
 endmodule  
   

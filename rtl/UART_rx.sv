@@ -26,23 +26,27 @@ module UART_rx (
             shift_reg <= '0;
             bits_sent <= 0;
             first <= 1;
+            // idle high to avoid a false start during reset
             RX1 <= 1;
             RX2 <= 1;
             RX3 <= 1;
             counter <= 0;
         end else begin
+            // two-flop RX synchronizer plus one cycle for edge detection
             RX1 <= RX;
             RX2 <= RX1;
             RX3 <= RX2;
-            // Clears ready when requested or when a new frame starts and asserts it finishes receiving
+            // ready clear on consumption or a fresh start bit
             if (clr_rdy || ((state == IDLE) && falling_edge))
                 rdy <= 1'b0;
+            // ready set on the tenth sample, including the stop bit
             else if ((state == READ) && !first &&
                     (bits_sent == 4'd9) && (counter == 0))
                 rdy <= 1'b1;
 
             state <= next_state;
             case (state)
+                // bit timing reset between frames
                 IDLE : begin
                     counter <= 0;
                     first <= 1;
@@ -55,7 +59,7 @@ module UART_rx (
                         // first sample at the middle of the start bit
                         counter <= 2603;
                     end else if(counter == 0) begin
-                        // Sample the input and wait a period before the next sample.
+                        // LSB-first receive with the newest bit entering at the top
                         shift_reg <= {RX2, shift_reg[8:1]};
                         // 5208 clocks per bit, including zero
                         counter <= 5207;
@@ -80,6 +84,7 @@ module UART_rx (
                     end
                 end
                 READ : begin
+                    // return to idle after the stop-bit sample
                     if ((bits_sent == 4'd9) && (counter == 0)) begin
                     next_state = IDLE;
                     end else begin
@@ -93,7 +98,7 @@ module UART_rx (
 
     end
     
-    // Detect a high-to-low transition on the synchronized RX signal.
+    // start edge from two successive synchronized RX samples
     assign falling_edge = RX3 & !RX2;
     // stop bit outside the eight-bit payload
     assign rx_data = shift_reg[7:0];
