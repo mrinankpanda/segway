@@ -36,8 +36,12 @@ module Segway(clk,RST_n,INERT_SS_n,INERT_MOSI,INERT_SCLK,
   wire OVR_I_lft,OVR_I_rght;
   
   localparam BATT_THRES = 12'h800;
-  // real board timing by default
+  // The physics model uses accelerated sensor and control timing.
+`ifdef SYNTHESIS
   parameter fast_sim = 0;
+`else
+  parameter fast_sim = 1;
+`endif
   
   // UART connect and disconnect with power held until step-off
   Auth_blk iAuth(.clk(clk),.rst_n(rst_n),.RX(RX),.rider_off(rider_off),.pwr_up(pwr_up));

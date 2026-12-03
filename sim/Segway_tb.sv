@@ -32,8 +32,8 @@ module Segway_tb;
         .ld_cell_rght(ld_cell_rght), .steerPot(steerPot), .batt(batt)
     );
 
-    // shorter timers for the RTL run
-    Segway #(.fast_sim(1)) iDUT (
+    // Exercise the same top-level defaults as an external simulation bench.
+    Segway iDUT (
         .clk(clk), .RST_n(RST_n), .RX(RX_TX),
         .INERT_SS_n(SS_n), .INERT_SCLK(SCLK), .INERT_MOSI(MOSI),
         .INERT_MISO(MISO), .INERT_INT(INT),

@@ -62,10 +62,10 @@ proc synthesize_segway {} {
         lappend rtl_files $path
     }
     # SystemVerilog analysis into the isolated WORK library
-    if {![analyze -format sverilog -library WORK $rtl_files]} {
+    if {![analyze -format sverilog -define SYNTHESIS -library WORK $rtl_files]} {
         error "RTL analysis failed."
     }
-    # hardware timing from Segway's default fast_sim=0
+    # SYNTHESIS selects board timing in Segway
     if {![elaborate Segway -library WORK]} {
         error "Segway elaboration failed."
     }
