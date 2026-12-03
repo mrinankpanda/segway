@@ -1,21 +1,23 @@
-        // Keep force and release in the same initial process as the stimulus.
+        // force and release in the same initial block as the stimuli
         begin : safety_checks
-            // Reconnect check ends here. Power is on and steering is disabled.
+            // overspeed setup with power on and steering off
             begin
                 time first_edge;
 
                 $display("Checking overspeed warning");
                 @(negedge clk);
+                // soft-start held at max for exact command values
                 force iDUT.iBAL.ss_tmr = 8'd255;
                 force iDUT.iBAL.PID_cntrl = 12'sd1374;
                 @(negedge clk);
 
-                // Exactly 1536 is still below the warning condition.
+                // 1536 at the boundary with no warning
                 if (iDUT.lft_spd !== 12'sd1536 || iDUT.too_fast !== 1'b0) begin
                     $error("Unexpected overspeed warning at the threshold");
                     $stop;
                 end
 
+                // one extra PID count to cross the warning threshold
                 force iDUT.iBAL.PID_cntrl = 12'sd1375;
                 @(negedge clk);
 
@@ -24,16 +26,18 @@
                     $stop;
                 end
 
-                // The first overspeed note has a 10 us period in fast_sim.
+                // 10 us between rising edges of the first fast_sim tone
                 @(posedge piezo);
                 first_edge = $time;
                 @(posedge piezo);
+                // tone period and opposite piezo level checked together
                 if ($time - first_edge != 10us || piezo_n !== 1'b0) begin
                     $error("Incorrect overspeed piezo output");
                     $stop;
                 end
 
                 @(negedge clk);
+                // back to the boundary to check warning clear
                 force iDUT.iBAL.PID_cntrl = 12'sd1374;
                 @(negedge clk);
                 if (iDUT.too_fast !== 1'b0) begin
@@ -41,22 +45,23 @@
                     $stop;
                 end
 
+                // normal feedback restored before the fault tests
                 release iDUT.iBAL.PID_cntrl;
                 release iDUT.iBAL.ss_tmr;
             end
 
-            // Power down before testing the overcurrent inputs.
+            // disconnect with the rider off for neutral PWM
             send_byte_uart(8'h53);
             if (iDUT.pwr_up !== 1'b0) begin
                 $error("Disconnect with no rider did not turn off power");
                 $stop;
             end
 
-            // Left and right overcurrent shutdown and reset recovery.
+            // left trip first, then reset and right trip
             $display("Checking left and right overcurrent shutdown");
             check_overcurrent(1'b1);
 
-            // Both wheels share the shutdown latch. Clear it before testing the right side.
+            // reset of the shared shutdown latch before the right-side test
             @(posedge clk);
             #1 RST_n = 0;
             repeat (5) begin
@@ -70,6 +75,7 @@
                 $error("Reset did not clear shutdown");
                 $stop;
             end
+            // PWM back at neutral after clearing the latch
             check_neutral_pwm();
 
             check_overcurrent(1'b0);

@@ -16,9 +16,9 @@ module SegwayModel(clk,RST_n,SS_n,SCLK,MISO,MOSI,INT,PWM1_lft,PWM2_lft,
   output MISO;				// serial data out to main
   output reg INT;			// latched data-ready interrupt
   
-  localparam MIN_DUTY = 15'h00A7;		// boundary of the low-torque duty region
-  localparam TORQUE_GAIN = 6'h1F;		// gain above the low-duty region before the final shift
-  localparam FRICTION_TORQUE = 14'h0190;	// wheel breakaway torque
+  localparam MIN_DUTY = 15'h00A7;		// duty limit for the weak-torque range
+  localparam TORQUE_GAIN = 6'h1F;		// gain for stronger drive above that duty limit
+  localparam FRICTION_TORQUE = 14'h0190;	// torque needed to get a wheel moving
   localparam PTCH_RT_OFFSET = 16'h0050;		// modeled gyro zero-rate bias
   // modeled accelerometer bias at zero angle
   localparam AZ_OFFSET = 16'h00A0;
@@ -65,7 +65,7 @@ module SegwayModel(clk,RST_n,SS_n,SCLK,MISO,MOSI,INT,PWM1_lft,PWM2_lft,
   wire NEMO_setup;		// sensor sample timer enabled by the setup writes
   wire lft_rise,rght_rise					;		// rising edges of forward PWM
   wire lft_fall, rght_fall;							// falling edges of reverse PWM
-  wire any_are_one, last_fall;						// combined PWM activity and transition back to all low
+  wire any_are_one, last_fall;						// any PWM high and the edge back to all low
   wire signed [15:0] ptch_rate;
   wire signed [19:0] temp20;
 	
@@ -239,7 +239,7 @@ module SegwayModel(clk,RST_n,SS_n,SCLK,MISO,MOSI,INT,PWM1_lft,PWM2_lft,
 	else if (rght_rise)
 	  time_since_rise_rght <= 12'h000;
 	else
-	  // right timeout based on the left elapsed count in this model
+	  // right timeout using the left counter here
 	  time_since_rise_rght <= time_since_rise_lft + 1;	
 
   // fallback timer for updates without a PWM edge
@@ -281,7 +281,7 @@ module SegwayModel(clk,RST_n,SS_n,SCLK,MISO,MOSI,INT,PWM1_lft,PWM2_lft,
     // periodic physics tick with PWM inactive
     else if (time_since_calc[11])
 	  calc_physics <= 1'b1;
-	// edge-driven physics update when all four PWM pins go low
+	// model step once all four PWM pins go low
 	else
       calc_physics <= last_fall;
 	  
@@ -294,7 +294,7 @@ module SegwayModel(clk,RST_n,SS_n,SCLK,MISO,MOSI,INT,PWM1_lft,PWM2_lft,
 	omega_rght = omega(omega_rght,torque_rght);		// right wheel velocity from accumulated torque
 	theta_lft = theta(theta_lft,omega_lft);			// left wheel angle from accumulated velocity
 	theta_rght = theta(theta_rght,omega_rght);		// right wheel angle from accumulated velocity
-	rotation_platform = theta_lft - theta_rght;		// steering rotation from the wheel angle difference
+	rotation_platform = theta_lft - theta_rght;		// turn angle from the difference in wheel angle
 	net_torque = rider_lean - torque_lft - torque_rght;		// rider lean opposed by both motor torques
 	omega_platform = omega_plat(omega_platform,net_torque);	// platform rate from net torque after friction
 	theta_platform = theta_plat(theta_platform,omega_platform); // platform pitch from integrated platform rate
@@ -322,16 +322,16 @@ module SegwayModel(clk,RST_n,SS_n,SCLK,MISO,MOSI,INT,PWM1_lft,PWM2_lft,
   always
     #40 internal_clk = ~internal_clk;	// 40 ns half-period for a 12.5 MHz sensor clock
   
-  // gyro scale fitted to the modeled pitch response
+  // gyro gain picked to match the modeled pitch
   assign temp20 = omega_platform*$signed(-5'd12);
   assign ptch_rate = temp20[19:4] + PTCH_RT_OFFSET;
   
   function [7:0] response (input [7:0] in_byte);
     if (in_byte[7])	begin		// read commands via the high command bit
 	  case (in_byte[6:0])
-	    // low-byte gyro read as the data-ready acknowledgment
+	    // data-ready clear on the low gyro byte read
 	    7'h22 : begin response = ptch_rate[7:0]; clr_INT=1; end
-		// high-byte gyro read to release the clear request
+		// clear request dropped on the high gyro byte read
 		7'h23 : begin response = ptch_rate[15:8]; clr_INT=0; end
 	    7'h2C : response = az[7:0];
 		7'h2D : response = az[15:8];
@@ -371,7 +371,7 @@ module SegwayModel(clk,RST_n,SS_n,SCLK,MISO,MOSI,INT,PWM1_lft,PWM2_lft,
 	// one's-complement magnitude for the friction comparison
 	omega_abs = (omega1[15]) ? ~omega1 : omega1;
 	
-	// speed-dependent drag with a fixed low-speed term
+	// fixed drag at low speed, scaled drag at high speed
 	friction = (omega_abs>14'h0300) ? {{10{omega1[15]}},omega1[15:10]} :
 	           (omega1[15]) ? 16'hFFF8 :
                (|omega1) ? 16'h0008 : 16'h0000;
@@ -419,7 +419,7 @@ module SegwayModel(clk,RST_n,SS_n,SCLK,MISO,MOSI,INT,PWM1_lft,PWM2_lft,
     reg [15:0] simp_sum;
 
     simp_sum = in1 + in2;
-    // same-sign overflow clamped to a signed 16-bit limit
+    // signed 16-bit clamp when the sum flips sign
     if (in1[15] && in2[15] && !simp_sum[15])
 	satSum16 = 16'h8000;
     else if (!in1[15] && !in2[15] && simp_sum[15])

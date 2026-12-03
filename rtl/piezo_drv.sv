@@ -78,10 +78,10 @@ module piezo_drv #(parameter fast_sim = 1) (
             end else begin
                 case (note_state)
                     G6 : begin
-                        // terminal compare adjusted for the current timer step
+                        // timer limit reduced by one step before toggling
                         if (note_freq_duration >= g6clocks - increment) begin
                             note_freq_duration <= 0;
-                            // opposite outputs toggled together for differential piezo drive
+                            // both piezo pins toggled together to stay opposite
                             piezo <= !piezo;
                             piezo_n <= !piezo_n;
                         end else begin
@@ -146,7 +146,7 @@ module piezo_drv #(parameter fast_sim = 1) (
         // mid-note interruption for overspeed
         if (too_fast_q) begin
             next_state = s_too_fast;
-        // regular alert selection at idle, the gap, or overspeed exit
+        // other alerts chosen in silence or after overspeed
         end else if ((state == s_none) || (state == s_too_fast) ||
                      (note_index == 7)) begin
             // low battery ahead of steering confirmation
@@ -206,7 +206,7 @@ module piezo_drv #(parameter fast_sim = 1) (
                 if (state == s_too_fast) begin
                     next_repeat_duration = 0;
                 end
-                // note advance only for an active duration entry
+                // next note only when the current one has a duration
                 if (note_limit != 0) begin
                     if (note_duration >= note_limit) begin
                         // three-note loop during overspeed
@@ -225,7 +225,7 @@ module piezo_drv #(parameter fast_sim = 1) (
             end
         endcase
 
-        // three-second repeat interval measured from the melody start
+        // three seconds from the start of the tune
         if ((state == s_en_steer) || (state == s_batt_low)) begin
             if (repeat_duration < 150000000 - increment) begin
                 next_repeat_duration = repeat_duration + increment;
@@ -254,7 +254,7 @@ module piezo_drv #(parameter fast_sim = 1) (
     always_comb begin
         note_next_state = NONE;
 
-        // pitch lookup using the upcoming melody and note index
+        // pitch picked from the next tune and note number
         case (next_state)
             s_en_steer : begin
                 if (next_note_index == 0) begin

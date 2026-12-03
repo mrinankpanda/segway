@@ -1,15 +1,15 @@
 .DS_Store
 
-# local Questa libraries, project state, and waveforms
+# Questa work folders, project files, and waveforms
 work/
 *.mpf
 *.cr.mti
 *.wlf
 transcript
 
-# regenerated netlists, timing files, and synthesis reports
+# generated netlist, delays, and synthesis reports
 /synth_out/
-# Design Compiler guidance file generated during synthesis
+# generated Design Compiler guidance file
 default.svf
 
 # tool logs from local runs

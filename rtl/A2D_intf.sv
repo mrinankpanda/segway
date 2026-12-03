@@ -21,7 +21,7 @@ SPI_main iSPI(.clk(clk), .rst_n(rst_n), .wrt(wrt), .wt_data(wt_data),
   .done(done), .rd_data(rd_data), .SS_n(SS_n), .SCLK(SCLK), .MOSI(MOSI), .MISO(MISO));
 
 always_comb begin
-  // logical channel index mapped to board ADC channels
+  // scan order for the four wired ADC channels
   case (channel_idx)
     0: channel = 3'd0;
     1: channel = 3'd4;
@@ -54,7 +54,7 @@ always_comb begin
         nxt_state = START_READ;
     end
     START_READ: begin
-      // second request pulse to clear the previous SPI done
+      // second SPI request to clear the old done flag
       wrt = 1;
       nxt_state = WAIT_READ;
     end
@@ -68,7 +68,7 @@ always_comb begin
   endcase
 end
 
-// one holding register updated after the second frame
+// only the selected reading updated after readback
 always_ff @(posedge clk or negedge rst_n)
   if (!rst_n) begin
     channel_idx <= 0;

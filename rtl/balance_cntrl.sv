@@ -25,7 +25,7 @@ module balance_cntrl #(
   // balance enable after the first complete inertial sample
   assign balance_pwr_up = pwr_up && inertial_ready;
 
-  // pitch loop and soft-start ramp with a shared power gate
+  // same enable for pitch control and the soft-start timer
   PID #(.fast_sim(fast_sim)) iPID (
     .clk(clk),
     .rst_n(rst_n),
@@ -41,7 +41,7 @@ module balance_cntrl #(
   always_ff @(posedge clk, negedge rst_n) begin
       if (!rst_n) begin
           PID_cntrl_q <= 12'd0;
-          // startup interlock cleared only by reset
+          // sensor-ready flag cleared by reset
           inertial_ready <= 1'b0;
           en_steer_q <= 1'b0;
       end else begin
@@ -54,7 +54,7 @@ module balance_cntrl #(
           end
       end
   end
-  // registered control and steering input into the wheel mixer
+  // wheel math from the registered PID and steer enable
   SegwayMath iMATH (
     .PID_cntrl(PID_cntrl_q),
     .ss_tmr(ss_tmr),

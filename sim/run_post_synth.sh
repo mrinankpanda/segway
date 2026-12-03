@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# pipeline failures carried through tee
+# compile and sim errors still caught with tee
 set -euo pipefail
 
-# repo paths resolved from the script location
+# repo paths based on the script's folder
 sim_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 root="$(cd -- "$sim_dir/.." && pwd -P)"
 out="$root/synth_out"
@@ -43,7 +43,7 @@ if [[ "${SEGWAY_TIMING:-0}" == 1 ]]; then
         echo "Missing $out/Segway.sdf for the timing run." >&2
         exit 2
     fi
-    # maximum SDF delays on the synthesized DUT instance
+    # max SDF delays on the DUT
     sim_options=(-sdfmax "/Segway_gate_tb/iDUT=$out/Segway.sdf")
 fi
 
@@ -61,7 +61,7 @@ vlog -sv -work work "$sim_dir/Segway_gate_tb.sv" 2>&1 | tee -a compile.log
 vsim -c -t 1ps -onfinish stop "${sim_options[@]}" work.Segway_gate_tb \
     -do 'onerror {quit -code 1}; run -all; quit -code 0' 2>&1 | tee sim.log
 
-# timing violations possible with zero exit status
+# log check for timing errors even with exit code 0
 if ! grep -Eq '^([#][[:space:]]*)?SEGWAY GATE TEST PASSED[[:space:]]*$' sim.log \
     || grep -Eiq '\*\* (error|fatal)|timing violation' sim.log; then
     echo "Gate simulation failed or did not reach the pass marker. See $run_dir/sim.log." >&2

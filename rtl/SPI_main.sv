@@ -39,7 +39,7 @@ module SPI_main (
             state <= next_state;
 
             if (start) begin
-                // active-low select and done clear for a new frame
+                // chip select low and done cleared at frame start
                 SS_n <= 1'b0;
                 done <= 1'b0;
             end else if (set_done) begin
@@ -58,7 +58,7 @@ module SPI_main (
             // shared shift register for transmit data and receive bits
             if (init) begin
                 shift_reg <= wt_data;
-                // bit count for completed shifts, excluding the porch
+                // shift count without the first falling edge
                 bit_counter <= 0;
                 porch <= 1;
             end else begin
@@ -79,7 +79,7 @@ module SPI_main (
             if (clr_rd) begin
                 rd_data <= '0;
             end else if (set_done) begin
-                // completed receive word held for the caller
+                // received word saved before the next frame
                 rd_data <= shift_reg;
             end
         end
@@ -118,7 +118,7 @@ module SPI_main (
                 count_en = 1;
 
                 if (SCLK_div == 4'b1111) begin
-                    // first falling edge reserved for the outgoing MSB
+                    // first falling edge with the outgoing MSB held
                     if (porch == 1) begin
                         clr_porch = 1;
                     end else begin
@@ -130,7 +130,7 @@ module SPI_main (
                     end
                 end
 
-                // divider 7 to 8 transition for the rising edge
+                // SCLK rising when the divider goes from 7 to 8
                 if (SCLK_div == 4'b0111) begin
                     sample_en = 1;
                 end

@@ -20,10 +20,10 @@ wire [16:0] sum_x15;
 
 // 13-bit load sum with carry from two 12-bit ADCs
 assign sum = {1'b0, lft_ld} + {1'b0, rght_ld};
-// load imbalance magnitude independent of the heavier side
+// absolute load difference, whichever side is heavier
 assign abs_diff = (lft_ld >= rght_ld) ? lft_ld - rght_ld : rght_ld - lft_ld;
 
-// separate step-on and step-off thresholds for noise immunity
+// separate on and off weights to avoid flicker
 assign sum_gt_min = sum > (MIN_RIDER_WT + WT_HYSTERESIS);
 assign sum_lt_min = sum < (MIN_RIDER_WT - WT_HYSTERESIS);
 // one-quarter load difference limit before steering starts
@@ -31,13 +31,13 @@ assign diff_gt_1_4 = {1'b0, abs_diff} > (sum >> 2);
 
 // 15 times the load sum from a shift and subtract
 assign sum_x15 = {sum, 4'b0000} - {4'b0000, sum};
-// wider load imbalance limit with steering enabled
+// more uneven weight allowed once steering is on
 assign diff_gt_15_16 = {1'b0, abs_diff} > sum_x15[16:4];
 
 // about 1.34 s at 50 MHz, shorter in fast_sim
 assign tmr_full = fast_sim ? (&tmr[14:0]) : (&tmr);
 
-// dwell counter for continuous balance before steering
+// timer for staying balanced before steering turns on
 always @(posedge clk or negedge rst_n)
   if (!rst_n)
     tmr <= 26'd0;
@@ -53,7 +53,7 @@ always @(posedge clk or negedge rst_n)
     state <= nxt_state;
 
 always @(*) begin
-  // state hold and outputs off unless the current state enables them
+  // state held by default, with both flags low
   nxt_state = state;
   clr_tmr = 0;
   en_steer = 0;
@@ -84,7 +84,7 @@ always @(*) begin
         rider_off = 1;
         clr_tmr = 1;
         nxt_state = WAIT_RIDER;
-      // fresh dwell after a large weight shift
+      // new balance wait after a big weight shift
       end else if (diff_gt_15_16) begin
         clr_tmr = 1;
         nxt_state = WAIT_BALANCE;

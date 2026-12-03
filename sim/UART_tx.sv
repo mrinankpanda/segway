@@ -7,7 +7,7 @@ module UART_tx (
     logic [3:0] bits_sent;
     logic [8:0] shift_reg;
 
-    // frame state with an explicit completion step
+    // separate state for a finished UART frame
     typedef enum logic [1:0] {
         IDLE,
         SEND,
@@ -59,7 +59,7 @@ module UART_tx (
                     counter   <= 0;
                     bits_sent <= 0;
 
-                    // next byte accepted immediately from DONE
+                    // next byte accepted right from DONE
                     if (trmt) begin
                         shift_reg <= {tx_data, 1'b0};
                         tx_done   <= 0;
@@ -84,7 +84,7 @@ module UART_tx (
             end
 
             SEND: begin
-                // completion after the full stop-bit interval
+                // done after a full stop bit
                 if ((bits_sent == 4'd9) && (counter == 13'd5207))
                     next_state = DONE;
                 else

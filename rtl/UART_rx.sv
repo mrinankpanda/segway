@@ -32,11 +32,11 @@ module UART_rx (
             RX3 <= 1;
             counter <= 0;
         end else begin
-            // two-flop RX synchronizer plus one cycle for edge detection
+            // two flops for async RX, one more for edge history
             RX1 <= RX;
             RX2 <= RX1;
             RX3 <= RX2;
-            // ready clear on consumption or a fresh start bit
+            // ready cleared when the byte is read or a new start arrives
             if (clr_rdy || ((state == IDLE) && falling_edge))
                 rdy <= 1'b0;
             // ready set on the tenth sample, including the stop bit
@@ -59,7 +59,7 @@ module UART_rx (
                         // first sample at the middle of the start bit
                         counter <= 2603;
                     end else if(counter == 0) begin
-                        // LSB-first receive with the newest bit entering at the top
+                        // new bit shifted in at the top, UART LSB first
                         shift_reg <= {RX2, shift_reg[8:1]};
                         // 5208 clocks per bit, including zero
                         counter <= 5207;

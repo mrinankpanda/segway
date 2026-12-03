@@ -35,7 +35,7 @@ module mtr_drv(clk,rst_n,lft_spd,rght_spd,OVR_I_lft,OVR_I_rght,PWM1_lft,
       lft_spd_synch <= 12'h800;
       rght_spd_synch <= 12'h800;
     end else begin
-      // midscale PWM duty for signed zero
+      // middle duty for a zero wheel command
       lft_cmd_q <= lft_spd + 12'h800;
       rght_cmd_q <= rght_spd + 12'h800;
 
@@ -61,7 +61,7 @@ module mtr_drv(clk,rst_n,lft_spd,rght_spd,OVR_I_lft,OVR_I_rght,PWM1_lft,
 
   // shared counter for aligned PWM periods
   PWM11_channel iPWM_lft(
-    // upper 11 bits of the biased command as duty
+    // top 11 bits of the offset command for PWM duty
     .clk(clk), .rst_n(rst_n), .duty(lft_spd_synch[11:1]),
     .cnt(pwm_cnt), .ovr_I_blank(ovr_I_blank_L),
     .PWM1(PWM_lft), .PWM2(PWM_lft_n)
@@ -79,17 +79,17 @@ module mtr_drv(clk,rst_n,lft_spd,rght_spd,OVR_I_lft,OVR_I_rght,PWM1_lft,
 	  OVR_I_ff2 <= 1'b0;
 	  OVR_I_ff3 <= 1'b0;
 	end else begin
-	  // independent blanking before combining the two comparator inputs
+	  // each current input blanked before the two are ORed
 	  OVR_I_ff1 <= (~ovr_I_blank_L & OVR_I_lft) | (~ovr_I_blank_R & OVR_I_rght);
 	  // second synchronizer flop before the edge detector
 	  OVR_I_ff2 <= OVR_I_ff1;
 	  OVR_I_ff3 <= OVR_I_ff2;
 	end
 	
-  // one clock pulse on a new qualified trip
+  // one-clock pulse on a new unblanked fault
   assign OVR_I_rise = OVR_I_ff2 & ~OVR_I_ff3;
   
-  // decaying fault count for repeated overcurrent trips
+  // fault count dropping slowly between trips
   always_ff @(posedge clk, negedge rst_n)
     if (!rst_n)
       OVR_I_cnt <= 5'h00;
@@ -105,7 +105,7 @@ module mtr_drv(clk,rst_n,lft_spd,rght_spd,OVR_I_lft,OVR_I_rght,PWM1_lft,
     if (PWM_synch)
 	  OVR_I_inc_blank_n <= 1'b1;		// fault counter rearmed at the period boundary
 	else if (OVR_I_rise)
-	  // transient trip held through the current PWM period
+	  // short trip held until the next PWM period
 	  OVR_I_inc_blank_n <= 1'b0;
 	  
   // four-bit period counter for fault-count decay
@@ -124,7 +124,7 @@ module mtr_drv(clk,rst_n,lft_spd,rght_spd,OVR_I_lft,OVR_I_rght,PWM1_lft,
 	   OVR_I_shtdwn <= 1'b1;
 	  
 
-  // both bridges off on either qualified overcurrent event
+  // both bridges off for either unblanked fault or latched shutdown
   assign PWM1_lft = (OVR_I_ff2 | ~OVR_I_inc_blank_n | OVR_I_shtdwn) ? 1'b0 : PWM_lft;
   assign PWM2_lft = (OVR_I_ff2 | ~OVR_I_inc_blank_n | OVR_I_shtdwn) ? 1'b0 : PWM_lft_n;
   assign PWM1_rght = (OVR_I_ff2 | ~OVR_I_inc_blank_n | OVR_I_shtdwn) ? 1'b0 : PWM_rght;

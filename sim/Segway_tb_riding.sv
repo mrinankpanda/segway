@@ -2,38 +2,41 @@
         integer left_drive, right_drive;
         time balanced_at;
 
-        // Steering and forward and backward balance response.
+        // steering check with most of the weight on one side
         $display("Checking steering enable and both turn directions");
         @(negedge clk);
         ld_cell_lft = 12'h380;
         ld_cell_rght = 12'h050;
         wait (iDUT.lft_ld === ld_cell_lft && iDUT.rght_ld === ld_cell_rght);
         @(negedge clk);
-        #2ms; // Hold the uneven load past the fast-mode steering delay.
+        #2ms; // uneven load held longer than the steering delay
         if (iDUT.rider_off !== 1'b0 || iDUT.en_steer !== 1'b0) begin
             $error("An unbalanced rider should be detected with steering disabled");
             $stop;
         end
 
-        #20ms; // The fast-mode startup low-battery melody lasts about 18 ms.
+        #20ms; // extra time for the roughly 18 ms low-battery tune
         @(negedge clk);
         ld_cell_lft = 12'h380;
         ld_cell_rght = 12'h3C0;
+        // timer measurement after both ADC readings arrive
         wait (iDUT.lft_ld === ld_cell_lft && iDUT.rght_ld === ld_cell_rght);
         @(negedge clk);
         balanced_at = $time;
         wait (iDUT.en_steer === 1'b1);
-        // The fast-mode steering delay is about 655 us.
+        // about 655 us of steady balance in fast_sim
         if ($time - balanced_at < 650us) begin
             $error("Steering enabled too early");
             $stop;
         end
+        // steering tone after the startup tune
         @(posedge piezo);
         @(negedge clk);
 
+        // higher pot reading for stronger left drive
         steerPot = 12'hD80;
         wait (iDUT.steer_pot === 12'hD80);
-        // Allow two PWM periods for the new motor commands to settle.
+        // two PWM periods for the high-pot setting
         repeat (2 * PWM_PERIOD) begin
             @(negedge clk);
         end
@@ -43,9 +46,10 @@
             $stop;
         end
 
+        // lower pot reading for stronger right drive
         steerPot = 12'h280;
         wait (iDUT.steer_pot === 12'h280);
-        // Allow two PWM periods for the new motor commands to settle.
+        // same settling time for the low-pot setting
         repeat (2 * PWM_PERIOD) begin
             @(negedge clk);
         end
@@ -57,6 +61,7 @@
 
         steerPot = 12'h7FF;
         @(negedge clk);
+        // total load inside the rider detection gap
         ld_cell_lft = 12'h100;
         ld_cell_rght = 12'h100;
         wait (iDUT.lft_ld === ld_cell_lft && iDUT.rght_ld === ld_cell_rght);
@@ -66,6 +71,7 @@
             $stop;
         end
         @(negedge clk);
+        // one-sided load with enough weight to stay detected
         ld_cell_lft = 12'h600;
         ld_cell_rght = 12'h000;
         wait (iDUT.lft_ld === ld_cell_lft && iDUT.rght_ld === ld_cell_rght);
@@ -78,6 +84,7 @@
         $display("Checking forward and backward balance response");
         wait (iDUT.steer_pot === 12'h7FF);
         @(negedge clk);
+        // forward lean for matching positive wheel commands
         rider_lean = 16'sd1800;
         wait ($signed(iDUT.lft_spd) > 12'sd32);
         @(negedge clk);
@@ -85,6 +92,7 @@
             $error("Forward lean did not drive both wheels equally");
             $stop;
         end
+        // backward lean for matching negative wheel commands
         rider_lean = -16'sd1800;
         wait ($signed(iDUT.lft_spd) < -12'sd32);
         @(negedge clk);
@@ -92,5 +100,6 @@
             $error("Backward lean did not drive both wheels equally");
             $stop;
         end
+        // lean back to zero for the next test
         rider_lean = 0;
     endtask

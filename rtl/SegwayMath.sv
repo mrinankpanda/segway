@@ -19,12 +19,12 @@ module SegwayMath (
     logic signed [12:0] PID_ss_extended;
     logic signed [12:0] lft_torque, rght_torque;
 
-    // zero extension for signed ramp multiplication
+    // extra zero bit for a positive ramp in signed math
     assign ss_tmr_extended = $signed({1'b0, ss_tmr});
     assign mult_20 = PID_cntrl * ss_tmr_extended;
     // eight-bit fraction for soft-start gain
     assign PID_ss = mult_20 >>> 8;
-    // limited pot travel before subtracting the center value
+    // pot reading clipped before subtracting its center
     assign steer_pot_clipped = (steer_pot > 12'hE00) ? 12'hE00 : (steer_pot < 12'h200) ? 12'h200 : steer_pot;
     // ADC midpoint as zero steering demand
     assign steer_pot_sub = steer_pot_clipped - 12'h7FF;
@@ -34,7 +34,7 @@ module SegwayMath (
     assign PID_ss_extended = {PID_ss[11], PID_ss};
     // straight-line balance with the steering offset gated off
     assign steer_delta = en_steer ? steer_pot_mult : 12'sd0;
-    // equal and opposite steering offsets around the balance command
+    // same steering amount added left and subtracted right
     assign lft_torque = PID_ss_extended + steer_delta;
     assign rght_torque = PID_ss_extended - steer_delta;
 
@@ -50,7 +50,7 @@ module SegwayMath (
         if (!pwr_up)
             lft_spd = 12'sd0;
         else if (lft_torque[12]) begin
-            // saturation before the minimum-drive offset
+            // clamp before the minimum drive offset
             if (lft_torque <= NEG_LIMIT)
                 lft_spd = 12'sh800;
             else if (lft_torque <= -LOW_TORQUE_BAND)
@@ -69,7 +69,7 @@ module SegwayMath (
         end
     end
 
-    // same piecewise duty mapping for the right wheel
+    // same small-torque boost and clamp for the right wheel
     always_comb begin
         if (!pwr_up)
             rght_spd = 12'sd0;
@@ -90,7 +90,7 @@ module SegwayMath (
         end
     end
 
-    // forward torque threshold before duty compensation
+    // forward-only speed check before the duty boost
     assign too_fast = pwr_up && ((lft_torque > 13'sd1368) || (rght_torque > 13'sd1368));
 
 endmodule

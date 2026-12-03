@@ -14,7 +14,7 @@ module Auth_blk (
 
     state_t state, next_state;
 
-    // BLE command byte and receive-ready handshake
+    // UART bytes from the BLE module
     UART_rx uart_rx1 (
         .clk(clk),
         .rst_n(rst_n),
@@ -24,7 +24,7 @@ module Auth_blk (
         .rdy(rx_rdy)
     );
 
-    // one-clock byte consumption, even for unknown commands
+    // one ready pulse per byte, including unknown commands
     assign clr_rx_rdy = rx_rdy;
 
     always_ff @(posedge clk or negedge rst_n) begin
@@ -49,7 +49,7 @@ module Auth_blk (
             AUTHORIZED: begin
                 pwr_up = 1'b1;
 
-                // 0x53 ('S') disconnect with rider-dependent shutdown
+                // 0x53 ('S') with shutdown based on rider presence
                 if (rx_rdy && rx_data == 8'h53) begin
                     if (rider_off)
                         next_state = OFF;
@@ -59,10 +59,10 @@ module Auth_blk (
             end
 
             WAIT_OFF: begin
-                // power held during pending step-off
+                // power kept on until step-off or reconnect
                 pwr_up = 1'b1;
 
-                // reconnect priority over simultaneous rider-off
+                // reconnect first if both events land together
                 if (rx_rdy && rx_data == 8'h47)
                     // step-off after disconnect as the normal shutdown path
                     next_state = AUTHORIZED;

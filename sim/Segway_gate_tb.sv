@@ -10,12 +10,14 @@ module Segway_gate_tb;
     logic check_pwm = 1'b0;
 
     wire PWM1_lft, PWM2_lft, PWM1_rght, PWM2_rght;
+    // PWM order for checking both outputs on each side
     wire [3:0] pwm = {PWM1_lft, PWM2_lft, PWM1_rght, PWM2_rght};
 
     integer test_num;
     integer pulse_num;
     logic [1:0] fault_pins;
 
+    // netlist DUT with UART idle and sensors inactive
     Segway iDUT (
         .clk(clk), .RST_n(RST_n), .RX(1'b1),
         .INERT_SS_n(), .INERT_MOSI(), .INERT_SCLK(),
@@ -27,10 +29,12 @@ module Segway_gate_tb;
         .piezo_n(), .piezo()
     );
 
+    // 50 MHz board clock
     always begin
         #10 clk = ~clk;
     end
 
+    // falling-edge checks for Xs and overlapping drive
     always @(negedge clk) begin
         if (check_pwm) begin
             if ((^pwm) === 1'bx) begin
@@ -46,10 +50,11 @@ module Segway_gate_tb;
     end
 
     initial begin
-        // Pass 0 tests left, pass 1 tests right, and pass 2 checks recovery.
+        // left fault first, right fault next, then reset recovery
         for (test_num = 0; test_num < 3; test_num = test_num + 1) begin
             $display("Checking gate test pass %0d", test_num);
 
+            // checks off during reset and startup
             check_pwm = 1'b0;
             @(posedge clk);
             #2 RST_n = 1'b0;
@@ -58,15 +63,17 @@ module Segway_gate_tb;
                 @(posedge clk);
             end
 
+            // reset release away from the clock edge
             #2 RST_n = 1'b1;
 
+            // two periods for neutral PWM to settle
             repeat (2 * PWM_PERIOD) begin
                 @(negedge clk);
             end
 
             #1 check_pwm = 1'b1;
 
-            // Check both phases of neutral PWM.
+            // both forward and reverse phases at neutral
             @(posedge PWM1_lft);
             @(negedge clk);
             if (pwm !== 4'b1010) begin
@@ -81,6 +88,7 @@ module Segway_gate_tb;
                 $stop;
             end
 
+            // fault pulses only in the left and right passes
             if (test_num < 2) begin
                 if (test_num == 0) begin
                     fault_pins = 2'b10;
@@ -88,7 +96,7 @@ module Segway_gate_tb;
                     fault_pins = 2'b01;
                 end
 
-                // A pulse 32 clocks after turn-on is inside the blanking window.
+                // fault at 32 clocks, inside the blanking window
                 @(posedge PWM1_lft);
                 repeat (32) begin
                     @(negedge clk);
@@ -106,7 +114,7 @@ module Segway_gate_tb;
                     end
                 end
 
-                // A pulse 200 clocks after turn-on should interrupt PWM.
+                // fault at 200 clocks, past the blanking window
                 @(posedge PWM1_lft);
                 repeat (200) begin
                     @(negedge clk);
@@ -116,6 +124,7 @@ module Segway_gate_tb;
                 @(negedge clk);
                 {OVR_I_lft, OVR_I_rght} = 2'b00;
 
+                // time for the fault synchronizer and gate delays
                 repeat (5) begin
                     @(negedge clk);
                 end
@@ -125,12 +134,13 @@ module Segway_gate_tb;
                     $stop;
                 end
 
-                // Six clocks have passed since the last pulse started.
-                // Wait until the same point in the next PWM period.
+                // six clocks used since the last pulse started
+                // remaining clocks to the same point in the next period
                 repeat (PWM_PERIOD - 6) begin
                     @(negedge clk);
                 end
 
+                // one fault pulse per period, with extra pulses for decay
                 for (pulse_num = 0; pulse_num < 35; pulse_num = pulse_num + 1) begin
                     {OVR_I_lft, OVR_I_rght} = fault_pins;
                     @(negedge clk);
@@ -143,7 +153,7 @@ module Segway_gate_tb;
                     end
                 end
 
-                // Both motors should stay off after the pulses stop.
+                // both motors still off for two pulse-free periods
                 repeat (2 * PWM_PERIOD) begin
                     @(negedge clk);
                     if (pwm !== 4'b0000) begin
@@ -154,11 +164,13 @@ module Segway_gate_tb;
             end
         end
 
+        // pass marker for the post-synthesis runner
         $display("SEGWAY GATE TEST PASSED");
         $stop;
     end
 
     initial begin
+        // watchdog for missing PWM edges
         #5ms;
         $error("Gate test timed out");
         $stop;

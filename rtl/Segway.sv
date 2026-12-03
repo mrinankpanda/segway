@@ -36,10 +36,10 @@ module Segway(clk,RST_n,INERT_SS_n,INERT_MOSI,INERT_SCLK,
   wire OVR_I_lft,OVR_I_rght;
   
   localparam BATT_THRES = 12'h800;
-  // normal hardware timing by default at the synthesis top
+  // real board timing by default
   parameter fast_sim = 0;
   
-  // UART authorization with power held during pending step-off
+  // UART connect and disconnect with power held until step-off
   Auth_blk iAuth(.clk(clk),.rst_n(rst_n),.RX(RX),.rider_off(rider_off),.pwr_up(pwr_up));
 
 						
@@ -49,7 +49,7 @@ module Segway(clk,RST_n,INERT_SS_n,INERT_MOSI,INERT_SCLK,
 				   .MOSI(INERT_MOSI),.MISO(INERT_MISO),
 				   .INT(INERT_INT));
   
-  // authorized pitch control plus load-gated steering
+  // pitch control with steering only when the rider is balanced
   balance_cntrl #(fast_sim) iBAL(.clk(clk),.rst_n(rst_n),.vld(vld),.ptch(ptch),
                      .ptch_rt(ptch_rt),.pwr_up(pwr_up),.rider_off(rider_off),
 					 .steer_pot(steer_pot),.en_steer(en_steer),.lft_spd(lft_spd),
@@ -62,14 +62,14 @@ module Segway(clk,RST_n,INERT_SS_n,INERT_MOSI,INERT_SCLK,
 							.en_steer(en_steer),.rider_off(rider_off));
 
   
-  // wheel commands into synchronized PWM and shared overcurrent protection
+  // wheel commands into PWM with a shared fault shutdown
   mtr_drv iDRV(.clk(clk),.rst_n(rst_n),.lft_spd(lft_spd),
                .rght_spd(rght_spd),.PWM1_lft(PWM1_lft),.PWM2_lft(PWM2_lft),
 			   .PWM1_rght(PWM1_rght),.PWM2_rght(PWM2_rght),
 			   .OVR_I_lft(OVR_I_lft),.OVR_I_rght(OVR_I_rght));
 	  
 	  
-  // ADC requests paced by inertial samples
+  // one ADC request per inertial sample
   A2D_intf iA2D(.clk(clk),.rst_n(rst_n),.nxt(vld),.lft_ld(lft_ld),.rght_ld(rght_ld),
                 .batt(batt),.steer_pot(steer_pot),.SS_n(A2D_SS_n),.SCLK(A2D_SCLK),
 				.MOSI(A2D_MOSI),.MISO(A2D_MISO));

@@ -61,7 +61,7 @@ module inert_intf(clk,rst_n,ptch,ptch_rt,vld,SS_n,SCLK,
 	else
 	  state <= nxt_state;
 	  
-  // shared startup delay and spacing between SPI frames
+  // same timer for sensor startup and gaps between SPI reads
   always_ff @(posedge clk, negedge rst_n)
     if (!rst_n)
 	   timer <= 0;
@@ -72,7 +72,7 @@ module inert_intf(clk,rst_n,ptch,ptch_rt,vld,SS_n,SCLK,
 	  
   always_comb begin
     clr_tmr = 0;
-    // don't-care command when the request strobe is low
+    // command bits unused without a request
     cmd = 16'hxxxx;
     wrt = 0;				// no transfer unless an FSM state requests one
 	capture_ptchl = 0;
@@ -171,7 +171,7 @@ module inert_intf(clk,rst_n,ptch,ptch_rt,vld,SS_n,SCLK,
 	 endcase
   end
   
-  // response byte latches updated only after transfer completion
+  // each byte saved once its SPI frame finishes
   always_ff @(posedge clk)
     if (capture_ptchl)
 	  ptch_rt_l <= inert_data[7:0];
@@ -188,7 +188,7 @@ module inert_intf(clk,rst_n,ptch,ptch_rt,vld,SS_n,SCLK,
     if (capture_AZh)
 	  AZh <= inert_data[7:0];	  
   
-  // signed sensor words formed from their two response bytes
+  // high and low bytes joined into signed sensor words
   assign AZ = {AZh,AZl};
   assign ptch_rt_raw = {ptch_rt_h,ptch_rt_l};
   

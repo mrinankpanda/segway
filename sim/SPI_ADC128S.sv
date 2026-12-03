@@ -7,7 +7,7 @@ module SPI_ADC128S(clk,rst_n,SS_n,SCLK,MISO,MOSI,A2D_data,cmd,rdy);
   input [15:0] A2D_data;	// conversion data for the next selected SPI frame
   
   output MISO;				// serial data out to main
-  output reg rdy;			// frame complete level held until a new selection
+  output reg rdy;			// ready held high until the next frame
   output [15:0] cmd;		// command to the A2D
   
   typedef enum reg[1:0] {IDLE,SKIP_1st,WAIT_SSn} state_t;
@@ -52,7 +52,7 @@ module SPI_ADC128S(clk,rst_n,SS_n,SCLK,MISO,MOSI,A2D_data,cmd,rdy);
 	  shft_reg_tx <= 16'h0000;
 	else if (shift_tx)
 	  shft_reg_tx <= {shft_reg_tx[14:0],1'b0};
-	else if (clr_rdy)				// prepared ADC result latched at frame start
+	else if (clr_rdy)				// ADC result loaded when chip select goes low
 	  shft_reg_tx <= A2D_data;
 
   // MOSI capture on rising edges, MSB first
@@ -101,7 +101,7 @@ module SPI_ADC128S(clk,rst_n,SS_n,SCLK,MISO,MOSI,A2D_data,cmd,rdy);
 		  shift_rx = SCLK_rise;
 		  if (SS_n) begin
 		    nstate = IDLE;
-			// ready assertion after chip-select release
+			// ready set once chip select goes high
 			set_rdy = 1;
 		  end else
 		    nstate = WAIT_SSn;
@@ -109,7 +109,7 @@ module SPI_ADC128S(clk,rst_n,SS_n,SCLK,MISO,MOSI,A2D_data,cmd,rdy);
       endcase
     end
 
-  // shared MISO bus released when deselected
+  // MISO high-Z with chip select high
   assign MISO = (SS_n) ? 1'bz : shft_reg_tx[15];
 
   // completed receive word for the ADC command decoder

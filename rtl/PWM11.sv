@@ -18,7 +18,7 @@ module PWM11 (
         end
     end
 
-    // period boundary for updating the duty command
+    // count zero as the duty update point
     assign PWM_synch = ~|cnt;
 
     PWM11_channel channel (
@@ -36,7 +36,7 @@ module PWM11_channel (
     output logic PWM1, PWM2,
     output logic ovr_I_blank
 );
-    // 64 clocks with both bridge commands low at each transition
+    // 64 clocks of dead time between drive phases
     localparam logic [10:0] NONOVERLAP = 11'h040;
 
     logic [11:0] duty_plus_nonoverlap;
@@ -44,7 +44,7 @@ module PWM11_channel (
     // extra carry bit to prevent dead-time wraparound
     assign duty_plus_nonoverlap = {1'b0, duty} + {1'b0, NONOVERLAP};
 
-    // PWM2 window after duty plus dead time
+    // reverse drive after duty plus dead time
     always_ff @(posedge clk, negedge rst_n) begin
         if (!rst_n) begin
             PWM2 <= 0;
@@ -56,20 +56,19 @@ module PWM11_channel (
         end
     end
 
-    // PWM1 window between initial dead time and duty
+    // forward drive from dead time up to duty
     always_ff @(posedge clk, negedge rst_n) begin
         if (!rst_n) begin
             PWM1 <= 0;
         end else if (cnt >= duty) begin
-            // forward pulses suppressed when duty fits inside dead time
+            // no forward pulse when duty ends inside dead time
             PWM1 <= 0;
         end else if (cnt >= NONOVERLAP) begin
             PWM1 <= 1;
         end
     end
 
-    // current spike blanking just after bridge turn-on
-    // 128-clock blanking window after either PWM turn-on
+    // 128-clock turn-on window for ignoring current spikes
     assign ovr_I_blank =
         ((cnt > NONOVERLAP) &&
          (cnt < ({1'b0, NONOVERLAP} + 12'd128))) ||

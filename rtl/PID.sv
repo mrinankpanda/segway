@@ -22,15 +22,15 @@ module PID #(parameter logic fast_sim = 1'b1) (
     logic [26:0] mux3, mux4;
     logic [26:0] long_tmr;
 
-    // sign extension to the accumulator width
+    // extra sign bits for the wider integrator
     assign ptch_err_sat_extended = {{8{ptch_err_sat[9]}}, ptch_err_sat};
-    // same-sign overflow from a flipped sum sign
+    // overflow when a same-sign sum flips sign
     assign ov = ptch_err_sat_extended[17] == reg1[17] && ptch_err_sat_extended[17] != added[17];
-    // accumulator held on invalid samples or overflow
+    // old integral kept on overflow or no new sample
     assign mux1 = (vld && !ov) ? added : reg1;
     assign integrator = reg1;
     assign added = reg1 + ptch_err_sat_extended;
-    // step-off clear ahead of integration
+    // integral cleared first on step-off
     assign mux2 = rider_off ? 18'd0 : mux1;
 
     always_ff @(posedge clk, negedge rst_n) begin
@@ -41,7 +41,7 @@ module PID #(parameter logic fast_sim = 1'b1) (
         end
     end
 
-    // free-running soft-start counter between sensor updates
+    // soft-start timer ticking even between samples
     always_ff @(posedge clk, negedge rst_n) begin
         if (!rst_n) begin
             long_tmr <= 0;
@@ -50,7 +50,7 @@ module PID #(parameter logic fast_sim = 1'b1) (
         end
     end
 
-    // soft-start timer capped at a gain code of 255
+    // ramp capped at 255
     generate
         if (fast_sim) begin : gen_fast_timer
             // 256 counts per fast_sim clock
@@ -63,7 +63,7 @@ module PID #(parameter logic fast_sim = 1'b1) (
     endgenerate
     // soft-start reset on power loss
     assign mux4 = pwr_up ? mux3 : 27'd0;
-    // upper timer bits as the soft-start gain code
+    // top eight timer bits for the ramp value
     assign ss_tmr = long_tmr[26:19];
 
 
@@ -104,7 +104,7 @@ module PID #(parameter logic fast_sim = 1'b1) (
     assign P_term = ptch_err_sat * P_COEFF;
     assign sum = P_term + D_term + I_term;
 
-    // motor command clamped to the signed 12-bit range
+    // clamp to -2048 through 2047 before cutting bits
     always_comb begin
         if(sum[15]) begin
             // upper bits checked before narrowing the sum

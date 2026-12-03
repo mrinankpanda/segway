@@ -24,18 +24,18 @@ module ADC128S_FC(clk,rst_n,SS_n,SCLK,MISO,MOSI,ld_cell_lft,ld_cell_rght,steerPo
   
   logic update_ch;
 
-  // SPI shift model carrying commands in and conversion results out
+  // SPI model for incoming channel commands and outgoing results
   SPI_ADC128S iSPI(.clk(clk),.rst_n(rst_n),.SS_n(SS_n),.SCLK(SCLK),.MISO(MISO),
                  .MOSI(MOSI),.A2D_data(A2D_data),.cmd(cmd),.rdy(rdy));
 
 	  
-  // channel field latched after the conversion command
+  // channel saved after the command frame
   always_ff @(posedge clk, negedge rst_n)
     if (!rst_n)
 	  channel <= 3'b000;
 	else if (update_ch) begin
 	  channel <= cmd[13:11];
-	  // warning check on the previously latched channel
+	  // warning based on the old channel register
 	  if ((channel!=3'b000) && (channel!=3'b100) && (channel!=3'b101) && (channel!=3'b110))
 	    $display("WARNING: Only channels 0,4,5,6 of A2D valid for this version of ADC128S\n");
 	end
@@ -70,7 +70,7 @@ module ADC128S_FC(clk,rst_n,SS_n,SCLK,MISO,MOSI,ld_cell_lft,ld_cell_rght,steerPo
 
   always_comb
     begin
-      // conversion held unless the first frame just completed
+      // last conversion kept during the readback frame
       update_ch = 0;
       nxt_state = FIRST;	  
 

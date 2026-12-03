@@ -13,11 +13,11 @@ module inertial_integrator (
     assign ptch = ptch_int[26:11];
     localparam logic [15:0] PTCH_RT_OFFSET = 16'h0050;
     logic signed [15:0] ptch_rt_comp;
-    // gyro zero-rate bias removal before integration
+    // gyro resting offset subtracted before integration
     assign ptch_rt_comp = ptch_rt - PTCH_RT_OFFSET;
     localparam logic [15:0] AZ_OFFSET = 16'h00A0;
     logic signed [15:0] AZ_comp;
-    // accelerometer bias removal before pitch conversion
+    // accelerometer resting offset subtracted first
     assign AZ_comp = AZ - AZ_OFFSET;
     logic signed [15:0] fusion_ptch_offset, ptch_acc;
     logic fusion_up_q;
@@ -34,7 +34,7 @@ module inertial_integrator (
             ptch_int <= 0;
             fusion_up_q <= 1'b0;
         end else begin
-            // registered correction direction from the pitch comparison
+            // correction direction saved from the pitch comparison
             fusion_up_q <= (ptch_acc > ptch);
             // one integration step per valid sample
             if (vld) begin
@@ -45,7 +45,7 @@ module inertial_integrator (
 
     // pitch correction toward the accelerometer estimate
     assign fusion_ptch_offset = fusion_up_q ? 16'sd1024 : -16'sd1024;
-    // negative gyro sign plus the small accelerometer correction
+    // gyro rate subtracted, with a small accelerometer correction
     assign ptch_delta = fusion_ptch_offset - ptch_rt_comp;
 
 
