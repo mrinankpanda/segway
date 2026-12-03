@@ -1,0 +1,58 @@
+    task test_startup;
+        clk = 0;
+        RST_n = 0;
+        cmd = 0;
+        send_cmd = 0;
+        rider_lean = 0;
+        ld_cell_lft = 12'h090;
+        ld_cell_rght = 12'h050;
+        steerPot = 12'h7FF;
+        batt = 12'h600;
+        OVR_I_lft = 0;
+        OVR_I_rght = 0;
+
+        // Startup, ADC readings, low battery, and authentication.
+        $display("Checking ADC startup and low battery");
+        repeat (6) begin
+            @(posedge clk);
+        end
+        #1 RST_n = 1;
+        repeat (4) begin
+            @(negedge clk);
+        end
+        #4ms; // Let the ADC update all four readings.
+        if ({iDUT.lft_ld, iDUT.rght_ld, iDUT.steer_pot, iDUT.batt} !==
+            {ld_cell_lft, ld_cell_rght, steerPot, batt}) begin
+            $error("ADC registers did not match the sensor inputs");
+            $stop;
+        end
+        if (iDUT.batt_low !== 1'b1) begin
+            $error("Low battery did not assert");
+            $stop;
+        end
+        @(posedge piezo);
+        @(negedge clk);
+        if (piezo_n !== 1'b0) begin
+            $error("Piezo outputs were not complementary");
+            $stop;
+        end
+
+        $display("Checking authentication");
+        batt = 12'hC00;
+        wait (iDUT.batt === 12'hC00);
+        @(negedge clk);
+        if (iDUT.batt_low !== 1'b0 || iDUT.pwr_up !== 1'b0) begin
+            $error("Bad battery or power status before authentication");
+            $stop;
+        end
+        send_byte_uart(8'h41);
+        if (iDUT.pwr_up !== 1'b0) begin
+            $error("Invalid UART command enabled power");
+            $stop;
+        end
+        send_byte_uart(8'h47);
+        if (iDUT.pwr_up !== 1'b1) begin
+            $error("Connect command did not enable power");
+            $stop;
+        end
+    endtask
