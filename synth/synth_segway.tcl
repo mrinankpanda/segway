@@ -91,6 +91,7 @@ proc synthesize_segway {} {
     if {[sizeof_collection [get_cells -hierarchical -quiet -filter {is_hierarchical == true}]]} {
         error "Expected a flat netlist after compile -ungroup_all."
     }
+    # Apply legal names before exporting SDF and Verilog.
     change_names -rules verilog -hierarchy
 
     redirect -file [file join $out constraints.rpt] {report_constraint -all_violators}

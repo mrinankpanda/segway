@@ -22,6 +22,7 @@ module SegwayMath (
     // Keep the unsigned ramp positive in signed math.
     assign ss_tmr_extended = $signed({1'b0, ss_tmr});
     assign mult_20 = PID_cntrl * ss_tmr_extended;
+    // Treat the soft-start ramp as an eight-bit fraction.
     assign PID_ss = mult_20 >>> 8;
     assign steer_pot_clipped = (steer_pot > 12'hE00) ? 12'hE00 : (steer_pot < 12'h200) ? 12'h200 : steer_pot;
     assign steer_pot_sub = steer_pot_clipped - 12'h7FF;
@@ -42,6 +43,7 @@ module SegwayMath (
         if (!pwr_up)
             lft_spd = 12'sd0;
         else if (lft_torque[12]) begin
+            // Clamp before adding the signed minimum-drive offset.
             if (lft_torque <= NEG_LIMIT)
                 lft_spd = 12'sh800;
             else if (lft_torque <= -LOW_TORQUE_BAND)

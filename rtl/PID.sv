@@ -24,6 +24,7 @@ module PID #(parameter logic fast_sim = 1'b1) (
 
     // Accumulates valid pitch errors unless overflow occurs and clear the integrator when the rider is off.
     assign ptch_err_sat_extended = {{8{ptch_err_sat[9]}}, ptch_err_sat};
+    // Same-sign inputs overflow when the sum changes sign.
     assign ov = ptch_err_sat_extended[17] == reg1[17] && ptch_err_sat_extended[17] != added[17];
     assign mux1 = (vld && !ov) ? added : reg1;
     assign integrator = reg1;
@@ -56,6 +57,7 @@ module PID #(parameter logic fast_sim = 1'b1) (
                         ? long_tmr : long_tmr + 27'd1;
         end
     endgenerate
+    // Restart the soft-start ramp on each power-up.
     assign mux4 = pwr_up ? mux3 : 27'd0;
     assign ss_tmr = long_tmr[26:19];
 
@@ -66,6 +68,7 @@ module PID #(parameter logic fast_sim = 1'b1) (
     
     generate
         if (fast_sim) begin : gen_fast
+            // Fast simulation raises integral gain and clamps the result.
             assign I_term =
                 (!integrator[17] && |integrator[16:15]) ? 15'sh3FFF : (integrator[17] && !(&integrator[16:15])) ? 15'sh4000 : integrator[15:1];
         end else begin : gen_normal

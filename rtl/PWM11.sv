@@ -58,6 +58,7 @@ module PWM11_channel (
         if (!rst_n) begin
             PWM1 <= 0;
         end else if (cnt >= duty) begin
+            // Suppress pulses shorter than the initial dead time.
             PWM1 <= 0;
         end else if (cnt >= NONOVERLAP) begin
             PWM1 <= 1;

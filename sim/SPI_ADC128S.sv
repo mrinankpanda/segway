@@ -126,6 +126,7 @@ module SPI_ADC128S(clk,rst_n,SS_n,SCLK,MISO,MOSI,A2D_data,cmd,rdy);
 		  shift_rx = SCLK_rise;
 		  if (SS_n) begin
 		    nstate = IDLE;
+			// Signal readiness only after chip select releases.
 			set_rdy = 1;
 		  end else
 		    nstate = WAIT_SSn;

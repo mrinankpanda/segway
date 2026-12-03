@@ -146,6 +146,7 @@ module SegwayModel(clk,RST_n,SS_n,SCLK,MISO,MOSI,INT,PWM1_lft,PWM2_lft,
   always_ff @(posedge internal_clk, negedge POR_n)
     if (!POR_n)
 	  INT <= 1'b0;
+	// Hold data-ready until the pitch read acknowledges it.
 	else if (clr_INT)
 	  INT <= 1'b0;
 	else if (&update_period)
@@ -282,6 +283,7 @@ module SegwayModel(clk,RST_n,SS_n,SCLK,MISO,MOSI,INT,PWM1_lft,PWM2_lft,
     if (!rst_n)
 	  lft_duty <= 12'h000;
 	else if (time_since_rise_lft[11])
+	  // Expire duty after a period without forward PWM.
 	  lft_duty <= 1'b0;
 	else if (lft_fall)
 	  lft_duty <= ((|lft1_cnt)===1'bx) ? 12'h000 : {1'b0,lft1_cnt} -  {1'b0,lft2_cnt};
@@ -396,6 +398,7 @@ module SegwayModel(clk,RST_n,SS_n,SCLK,MISO,MOSI,INT,PWM1_lft,PWM2_lft,
 	
 	torque_abs = (torque[15]) ? ~torque : torque;
 	
+	// Model static friction as stalling near zero speed.
 	if ((torque_abs<FRICTION_TORQUE) && (omega_abs<16'h0030))
 	  omega = 16'h0000;
 	else

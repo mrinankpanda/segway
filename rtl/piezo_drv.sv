@@ -25,6 +25,7 @@ module piezo_drv #(parameter fast_sim = 1) (
     } s_state;
     s_state state, next_state;
 
+    // Each pitch constant gives a square-wave half-period.
     localparam g6clocks = 15944;
     localparam c7clocks = 11945;
     localparam e7clocks = 9480;
@@ -140,6 +141,7 @@ module piezo_drv #(parameter fast_sim = 1) (
             next_state = s_too_fast;
         end else if ((state == s_none) || (state == s_too_fast) ||
                      (note_index == 7)) begin
+            // Low battery takes priority over steering confirmation.
             if (batt_low_q) begin
                 next_state = s_batt_low;
             end else if (en_steer_q) begin
@@ -196,6 +198,7 @@ module piezo_drv #(parameter fast_sim = 1) (
                 end
                 if (note_limit != 0) begin
                     if (note_duration >= note_limit) begin
+                        // Loop three notes while overspeed persists.
                         next_note_index = (state == s_too_fast && note_index == 2)
                             ? 0 : note_index + 1;
                         next_note_duration = 0;

@@ -20,6 +20,7 @@ module inertial_integrator (
     logic signed [15:0] fusion_ptch_offset, ptch_acc;
     logic fusion_up_q;
     logic signed [25:0] ptch_acc_product;
+    // Scale acceleration by 327/8192 for the pitch comparison.
     assign ptch_acc_product = AZ_comp * $signed(327);
     assign ptch_acc = {{3{ptch_acc_product[25]}}, ptch_acc_product[25:13]};
 

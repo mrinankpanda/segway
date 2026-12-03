@@ -45,6 +45,7 @@ module UART_tx (
                         shift_reg <= {1'b1, shift_reg[8:1]};
                         bits_sent <= bits_sent + 1'b1;
 
+                        // Count the start, payload, and stop intervals.
                         if (bits_sent == 4'd9)
                             tx_done <= 1;
                     end else begin

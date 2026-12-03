@@ -112,6 +112,7 @@ module inert_intf(clk,rst_n,ptch,ptch_rt,vld,SS_n,SCLK,
 	   end
 	   INIT2 : begin
 	     cmd = 16'h1053;		// Setup Accel for 208 Smpls/sec & +/- 2g, 50Hz filter
+		  // Allow 1024 clocks between initialization writes.
 		  if (&timer[9:0]) begin
 		    wrt = 1;
 		    nxt_state = INIT3;
@@ -209,6 +210,7 @@ module inert_intf(clk,rst_n,ptch,ptch_rt,vld,SS_n,SCLK,
   generate if (fast_sim)
     assign ptch_rt = ptch_rt_raw;		// no filter needed in simulation
   else
+    // Replace out-of-range gyro readings with zero.
     assign ptch_rt = (ptch_rt_raw>$signed(16'h1F00)) ? 16'h0000 :
                      (ptch_rt_raw<$signed(-16'h1F00)) ? -16'h0000 :
 				     ptch_rt_raw;

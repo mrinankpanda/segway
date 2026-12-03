@@ -80,6 +80,7 @@ module Segway_tb;
         right = 0;
         pwm_seen = 4'b0000;
         repeat (PWM_PERIOD) begin
+            // Sample after the positive-edge PWM registers settle.
             @(negedge clk);
             pwm = {PWM1_lft, PWM2_lft, PWM1_rght, PWM2_rght};
             if ($isunknown(pwm)) begin

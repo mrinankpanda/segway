@@ -44,6 +44,7 @@ module balance_cntrl #(
           inertial_ready <= 1'b0;
           en_steer_q <= 1'b0;
       end else begin
+          // Register PID and steering enable before wheel mixing.
           PID_cntrl_q <= PID_cntrl;
           en_steer_q <= en_steer;
           if (vld) begin

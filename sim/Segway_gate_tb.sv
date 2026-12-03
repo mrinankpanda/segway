@@ -40,6 +40,7 @@ module Segway_gate_tb;
         @(posedge clk);
         #2 RST_n = 1'b0;
         repeat (5) @(posedge clk);
+        // Avoid a clock-edge race during reset release.
         #2 RST_n = 1'b1;
         repeat (2 * PWM_PERIOD) @(negedge clk);
         #1 check_pwm = 1'b1;
@@ -76,6 +77,7 @@ module Segway_gate_tb;
         @(posedge PWM1_lft);
         repeat (200) @(negedge clk);
         pulse_overcurrent(left_motor);
+        // Allow fault synchronization and netlist propagation.
         repeat (5) @(negedge clk);
         if (pwm !== 4'b0000)
             $fatal(1, "Unblanked overcurrent pulse did not interrupt both motors");

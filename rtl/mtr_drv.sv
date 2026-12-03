@@ -76,6 +76,7 @@ module mtr_drv(clk,rst_n,lft_spd,rght_spd,OVR_I_lft,OVR_I_rght,PWM1_lft,
 
   assign PWM_synch = ~|pwm_cnt;
 
+  // Share a counter to align both PWM periods.
   PWM11_channel iPWM_lft(
     .clk(clk), .rst_n(rst_n), .duty(lft_spd_synch[11:1]),
     .cnt(pwm_cnt), .ovr_I_blank(ovr_I_blank_L),
@@ -133,6 +134,7 @@ module mtr_drv(clk,rst_n,lft_spd,rght_spd,OVR_I_lft,OVR_I_rght,PWM1_lft,
     if (PWM_synch)
 	  OVR_I_inc_blank_n <= 1'b1;		// re-enable inc
 	else if (OVR_I_rise)
+	  // Keep a transient trip active through this period.
 	  OVR_I_inc_blank_n <= 1'b0;
 	  
   ///////////////////////////////////////////////
@@ -153,6 +155,7 @@ module mtr_drv(clk,rst_n,lft_spd,rght_spd,OVR_I_lft,OVR_I_rght,PWM1_lft,
     if (!rst_n)
 	   OVR_I_shtdwn <= 1'b0;
 	 else if (OVR_I_cnt==5'h1F)
+	   // A latched shutdown requires reset.
 	   OVR_I_shtdwn <= 1'b1;
 	  
 

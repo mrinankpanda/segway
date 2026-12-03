@@ -58,6 +58,7 @@ module ADC128S_FC(clk,rst_n,SS_n,SCLK,MISO,MOSI,ld_cell_lft,ld_cell_rght,steerPo
 	
   always_ff @(posedge clk, negedge rst_n)
     if (!rst_n)
+	  // Expose reads before any conversion with an unknown.
 	  value <= 12'hxxx;
 	else if (update_ch)
 	  value <= (cmd[13:11]==3'b000) ? ld_cell_lft :
