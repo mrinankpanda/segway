@@ -29,6 +29,8 @@
             $error("ADC registers did not match the sensor inputs");
             $stop;
         end
+        
+        //battery less than h800 should trigger low battery
         if (iDUT.batt_low !== 1'b1) begin
             $error("Low battery did not assert");
             $stop;
