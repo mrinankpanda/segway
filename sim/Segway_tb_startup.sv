@@ -51,13 +51,13 @@
             $error("Bad battery or power status before authentication");
             $stop;
         end
-        // unknown byte with power expected to stay off
+        // sends random byte with power expected to stay off
         send_byte_uart(8'h41);
         if (iDUT.pwr_up !== 1'b0) begin
             $error("Invalid UART command enabled power");
             $stop;
         end
-        // 'G' connect byte with power expected on
+        // Sends 'G' connect byte with power expected on
         send_byte_uart(8'h47);
         if (iDUT.pwr_up !== 1'b1) begin
             $error("Connect command did not enable power");
