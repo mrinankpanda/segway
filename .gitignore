@@ -12,5 +12,8 @@ transcript
 # generated Design Compiler guidance file
 default.svf
 
+# generated code coverage files via script
+/coverage/
+
 # tool logs from local runs
 *.log
