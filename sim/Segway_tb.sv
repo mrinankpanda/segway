@@ -125,7 +125,6 @@ module Segway_tb();
     `include "Segway_tb_disconnect.sv"
 
     initial begin
-        // one sequence with each test picking up the previous state
         test_startup();
         test_riding();
         test_disconnect();
