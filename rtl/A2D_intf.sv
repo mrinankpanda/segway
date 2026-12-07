@@ -75,7 +75,7 @@ always_ff @(posedge clk or negedge rst_n)
     lft_ld <= 0;
     rght_ld <= 0;
     steer_pot <= 0;
-    batt <= 0;
+    batt <= 12'h800;
   end else if (state == UPDATE) begin
     // only the low 12 response bits used
     case (channel_idx)

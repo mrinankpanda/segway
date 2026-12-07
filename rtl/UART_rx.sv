@@ -37,12 +37,11 @@ module UART_rx (
             RX2 <= RX1;
             RX3 <= RX2;
             // ready cleared when the byte is read or a new start arrives
-            if (clr_rdy || ((state == IDLE) && falling_edge))
+            if (clr_rdy || ((state == IDLE) && falling_edge)) begin
                 rdy <= 1'b0;
-            // ready set on the tenth sample, including the stop bit
-            else if ((state == READ) && !first &&
-                    (bits_sent == 4'd9) && (counter == 0))
+            end else if ((state == READ) && !first && (bits_sent == 4'd9) && (counter == 0) && !shift_reg[0] && RX2) begin
                 rdy <= 1'b1;
+            end
 
             state <= next_state;
             case (state)

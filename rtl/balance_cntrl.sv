@@ -16,7 +16,6 @@ module balance_cntrl #(
 );
 
   logic [11:0] PID_cntrl;
-  logic [11:0] PID_cntrl_q;
   logic [7:0]  ss_tmr;
   logic inertial_ready;
   logic en_steer_q;
@@ -40,13 +39,10 @@ module balance_cntrl #(
 
   always_ff @(posedge clk, negedge rst_n) begin
       if (!rst_n) begin
-          PID_cntrl_q <= 12'd0;
           // sensor-ready flag cleared by reset
           inertial_ready <= 1'b0;
           en_steer_q <= 1'b0;
       end else begin
-          // registered PID output and steering enable before mixing
-          PID_cntrl_q <= PID_cntrl;
           en_steer_q <= en_steer;
           // sensor-ready latch set by the first valid sample
           if (vld) begin
@@ -54,9 +50,9 @@ module balance_cntrl #(
           end
       end
   end
-  // wheel math from the registered PID and steer enable
+
   SegwayMath iMATH (
-    .PID_cntrl(PID_cntrl_q),
+    .PID_cntrl(PID_cntrl),
     .ss_tmr(ss_tmr),
     .steer_pot(steer_pot),
     .en_steer(en_steer_q),

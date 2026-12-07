@@ -1,5 +1,4 @@
     task test_disconnect;
-        $display("Checking disconnect and rider step-off");
         // queued disconnect with the rider still on
         send_byte_uart(8'h53);
         if (iDUT.pwr_up !== 1'b1) begin
@@ -12,13 +11,11 @@
         ld_cell_rght = 12'h000;
         // both ADC readings needed before checking step-off
         wait (iDUT.lft_ld === ld_cell_lft && iDUT.rght_ld === ld_cell_rght);
-        @(negedge clk);
-        // two clocks for the power state to update
-        repeat (2) begin
+        repeat (3) begin
             @(negedge clk);
         end
         if (iDUT.rider_off !== 1'b1 || iDUT.pwr_up !== 1'b0) begin
-            $error("Rider step-off after disconnect did not turn off power");
+            $error("Rider step-off after disconnect didn't turn off power");
             $stop;
         end
         // neutral drive before sending 'G' to reconnect

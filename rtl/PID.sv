@@ -28,7 +28,7 @@ module PID #(parameter logic fast_sim = 1'b1) (
     assign ov = ptch_err_sat_extended[17] == reg1[17] && ptch_err_sat_extended[17] != added[17];
     // old integral kept on overflow or no new sample
     assign mux1 = (vld && !ov) ? added : reg1;
-    assign integrator = reg1;
+    assign integrator = mux2;
     assign added = reg1 + ptch_err_sat_extended;
     // integral cleared first on step-off
     assign mux2 = rider_off ? 18'd0 : mux1;
@@ -122,14 +122,12 @@ module PID #(parameter logic fast_sim = 1'b1) (
         end
     end
 
-    assign PID_cntrl = out;
-
-
-
-
-
-
-
-
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            PID_cntrl <= '0;
+        end else begin
+            PID_cntrl <= out;
+        end
+    end
 
 endmodule

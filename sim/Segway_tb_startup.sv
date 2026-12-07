@@ -9,12 +9,11 @@
         ld_cell_rght = 12'h050;
         // centered steering and low battery at startup
         steerPot = 12'h7FF;
-        batt = 12'h600;
+        batt = 12'h7FF;
         OVR_I_lft = 0;
         OVR_I_rght = 0;
 
         // first ADC scan with the low-battery input
-        $display("Checking ADC startup and low battery");
         repeat (6) begin
             @(posedge clk);
         end
@@ -23,7 +22,8 @@
         repeat (4) begin
             @(negedge clk);
         end
-        #4ms; // time for all four ADC channels to update
+        #4ms;
+        // checks that all four ADC channels correctly updated over SPIS
         if ({iDUT.lft_ld, iDUT.rght_ld, iDUT.steer_pot, iDUT.batt} !==
             {ld_cell_lft, ld_cell_rght, steerPot, batt}) begin
             $error("ADC registers did not match the sensor inputs");
@@ -41,10 +41,9 @@
             $stop;
         end
 
-        $display("Checking authentication");
         // battery restored before either UART command
-        batt = 12'hC00;
-        wait (iDUT.batt === 12'hC00);
+        batt = 12'h800;
+        wait (iDUT.batt === 12'h800);
         @(negedge clk);
         if (iDUT.batt_low !== 1'b0 || iDUT.pwr_up !== 1'b0) begin
             $error("Bad battery or power status before authentication");
