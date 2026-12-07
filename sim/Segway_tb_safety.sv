@@ -1,21 +1,21 @@
-        // force and release in the same initial block as the stimuli
         begin : safety_checks
             // overspeed setup with power on and steering off
             time first_edge;
 
             @(negedge clk);
-            // soft-start held at max for exact command values
+            // Threshold for too_fast is left or right torque being greater than 1368
+        
+            // Puts left and right torque just under too_fast threshold
             force iDUT.iBAL.ss_tmr = 8'd255;
             force iDUT.iBAL.PID_cntrl = 12'sd1374;
             @(negedge clk);
 
-            // At the threshold, the overspeed warning should stay off.
             if (iDUT.too_fast !== 1'b0) begin
                 $error("Unexpected overspeed warning");
                 $stop;
             end
 
-            // one extra PID count to cross the warning threshold
+            // Puts left and right torque just over too_fast threshold
             force iDUT.iBAL.PID_cntrl = 12'sd1375;
             @(negedge clk);
 
@@ -24,18 +24,29 @@
                 $stop;
             end
 
-            // 10 us between rising edges of the first fast_sim tone
+
+                
             @(posedge piezo);
             first_edge = $time;
             @(posedge piezo);
-            // tone period and opposite piezo level checked together
-            if ($time - first_edge != 10us || piezo_n !== 1'b0) begin
-                $error("Incorrect overspeed piezo output");
+            // Checks that there was 10 us between rising edges of the first tone to play G6 during fast_sim
+            if ($time - first_edge != 10us) begin
+                $error("Played the wrong tone");
                 $stop;
             end
 
+            
+        // piezo_n should be low while piezo is high.
+        @(negedge clk);
+        if (piezo_n !== !piezo) begin
+                $error("Piezo outputs weren't opposites of eachother");
+                $stop;
+        end
+
+                
+
             @(negedge clk);
-            // back to the boundary to check warning clear
+            // back below the boundary to check that the warning clears
             force iDUT.iBAL.PID_cntrl = 12'sd1374;
             @(negedge clk);
             if (iDUT.too_fast !== 1'b0) begin
@@ -43,7 +54,7 @@
                 $stop;
             end
 
-            // Releases the forced signals to restore normal feedback.
+
             release iDUT.iBAL.PID_cntrl;
             release iDUT.iBAL.ss_tmr;
 
