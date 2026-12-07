@@ -5,7 +5,8 @@ task test_riding;
         begin : overcurrent_checks
             logic [1:0] fault_pins;
 
-            // Startup left power authorized. Disconnect for neutral PWM.
+            // Startup left power authorized
+                // Sends "S" to disconnect
             send_byte_uart(8'h53);
             if (iDUT.pwr_up !== 1'b0) begin
                 $error("Disconnect with no rider did not turn off power");
@@ -16,7 +17,8 @@ task test_riding;
                 fault_pins = (motor == 0) ? 2'b10 : 2'b01;
                 check_neutral_pwm();
 
-                // Count 100 is inside the forward blanking window.
+                // asserts over current inside blanking window
+                // Count 100 is inside the blanking window which is from 64 < cnt < 192
                 repeat (10) begin
                     @(posedge iDUT.iDRV.PWM_synch);
                     repeat (100) @(negedge clk);
@@ -26,12 +28,12 @@ task test_riding;
 
                     repeat (4) @(negedge clk);
                     if (iDUT.iDRV.OVR_I_cnt !== 5'd0) begin
-                        $error("Blanked fault affected the motor driver");
+                        $error("Fault during blanking period affected the motor driver");
                         $stop;
                     end
                 end
 
-                // Inject near count 256, outside blanking while forward PWM is high
+                // Asserts over current outside blanking window at count 256
                 // Sends 33 fault pulses so the counter can reach 31 after two decrements.
                 for (int pulse = 0; pulse < 33; pulse++) begin
                     @(posedge iDUT.iDRV.PWM_synch);
@@ -43,13 +45,13 @@ task test_riding;
                     repeat (4) @(negedge clk);
                     if (pulse == 0 &&
                         (iDUT.iDRV.OVR_I_cnt !== 5'd1 || {PWM1_lft, PWM2_lft, PWM1_rght, PWM2_rght} !== 4'b0000)) begin
-                        $error("Unblanked fault did not count and interrupt PWM");
+                            $error("Overcurrent during unblank didn't interrupt PWM");
                         $stop;
                     end
                 end
 
                 if (iDUT.iDRV.OVR_I_shtdwn !== 1'b1) begin
-                    $error("Repeated faults didn't cause shutdown");
+                        $error("33 repeated faults didn't cause shutdown");
                     $stop;
                 end
 
@@ -70,6 +72,8 @@ task test_riding;
             end
 
             check_neutral_pwm();
+        
+            //sends "G"
             send_byte_uart(8'h47);
             if (iDUT.pwr_up !== 1'b1) begin
                 $error("Could not reauthorize balancing after overcurrent tests");
@@ -89,8 +93,9 @@ task test_riding;
             $stop;
         end
 
-        #20ms; // extra time for the roughly 18 ms low-battery tune
+        #20ms; // waits for low-battery tune to finish
         @(negedge clk);
+        //total weight is above minimum weight threshold and difference between weights is below unbalanced threshold
         ld_cell_lft = 12'h380;
         ld_cell_rght = 12'h3C0;
         // timer measurement after both ADC readings arrive
@@ -104,7 +109,7 @@ task test_riding;
             $stop;
         end
         
-        // Give the steering beep up to 20 us to start.
+        // Checks if steering beep happens
         begin : steering_beep_check
             repeat (1000) begin
                 @(negedge clk);
@@ -145,19 +150,20 @@ task test_riding;
 
         steerPot = 12'h7FF;
         @(negedge clk);
-        // total load inside the rider detection gap
+        // total load is 512 which is inside the rider detection gap 448 to 576
         ld_cell_lft = 12'h100;
         ld_cell_rght = 12'h100;
         wait (iDUT.lft_ld === ld_cell_lft && iDUT.rght_ld === ld_cell_rght);
         @(negedge clk);
         if (iDUT.rider_off !== 1'b0 || iDUT.en_steer !== 1'b1) begin
-            $error("Rider detection did not hold inside the hysteresis band");
+                $error("Rider wasn't detected inside the hysteresis band");
             $stop;
         end
         @(negedge clk);
         // one-sided load with enough weight to stay detected
+        //difference is greater than 15/16 of total load
         ld_cell_lft = 12'h600;
-        ld_cell_rght = 12'h000;
+        ld_cell_rght = 12'h031;
         wait (iDUT.lft_ld === ld_cell_lft && iDUT.rght_ld === ld_cell_rght);
         @(negedge clk);
         if (iDUT.rider_off !== 1'b0 || iDUT.en_steer !== 1'b0) begin
